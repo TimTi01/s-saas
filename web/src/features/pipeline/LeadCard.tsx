@@ -1,0 +1,74 @@
+import { useDraggable } from '@dnd-kit/core'
+import { Calendar, Phone } from 'lucide-react'
+import type { Customer, Lead } from '@/data/types'
+import { formatDate, formatMoney } from '@/lib/format'
+import { displayPhone } from '@/lib/phone'
+import { cn } from '@/lib/utils'
+
+interface ViewProps {
+  lead: Lead
+  customer: Customer | undefined
+  className?: string
+}
+
+/** Presentational card, shared by the board and the drag overlay. */
+export function LeadCardView({ lead, customer, className }: ViewProps) {
+  return (
+    <div
+      className={cn(
+        'rounded-lg border bg-card p-3 text-left text-sm shadow-xs transition-shadow hover:shadow-sm',
+        lead.lost && 'opacity-70',
+        className,
+      )}
+    >
+      <p className="truncate font-medium">{customer?.name ?? 'Unknown customer'}</p>
+      <p className="mt-0.5 line-clamp-2 text-muted-foreground">{lead.description}</p>
+      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+        <span className="inline-flex items-center gap-1">
+          <Phone className="size-3" />
+          {customer ? displayPhone(customer.phone) : '—'}
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <Calendar className="size-3" />
+          {formatDate(lead.createdAt)}
+        </span>
+      </div>
+      {lead.value !== null && (
+        <p className="mt-2 text-sm font-semibold">{formatMoney(lead.value)}</p>
+      )}
+    </div>
+  )
+}
+
+interface Props extends ViewProps {
+  onOpen: (leadId: string) => void
+  draggable: boolean
+}
+
+export function LeadCard({ lead, customer, onOpen, draggable }: Props) {
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+    id: lead.id,
+    disabled: !draggable,
+  })
+  return (
+    <div
+      ref={setNodeRef}
+      {...attributes}
+      {...listeners}
+      role="button"
+      tabIndex={0}
+      aria-label={`Open lead: ${customer?.name ?? 'Unknown customer'}`}
+      onClick={() => onOpen(lead.id)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') onOpen(lead.id)
+        else listeners?.onKeyDown?.(e)
+      }}
+      className={cn(
+        'block w-full cursor-grab rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:cursor-grabbing',
+        isDragging && 'opacity-30',
+      )}
+    >
+      <LeadCardView lead={lead} customer={customer} />
+    </div>
+  )
+}

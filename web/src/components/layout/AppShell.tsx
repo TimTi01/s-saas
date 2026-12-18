@@ -1,0 +1,40 @@
+import { Menu } from 'lucide-react'
+import { useState } from 'react'
+import { Outlet } from 'react-router'
+import { Button } from '@/components/ui/button'
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
+import { APP_NAME } from '@/config'
+import { SidebarContent } from './Sidebar'
+
+export function AppShell() {
+  const [menuOpen, setMenuOpen] = useState(false)
+
+  return (
+    <div className="min-h-svh bg-background">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r md:block">
+        <SidebarContent />
+      </aside>
+
+      <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b bg-background/90 px-3 backdrop-blur md:hidden">
+        <Button variant="ghost" size="icon" onClick={() => setMenuOpen(true)} aria-label="Open menu">
+          <Menu />
+        </Button>
+        <span className="text-sm font-semibold">{APP_NAME}</span>
+      </header>
+
+      <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+        <SheetContent side="left" className="w-72 p-0" showCloseButton={false}>
+          <SheetTitle className="sr-only">Navigation</SheetTitle>
+          <SheetDescription className="sr-only">Main navigation menu</SheetDescription>
+          <SidebarContent onNavigate={() => setMenuOpen(false)} />
+        </SheetContent>
+      </Sheet>
+
+      <main className="md:pl-64">
+        <div className="mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8">
+          <Outlet />
+        </div>
+      </main>
+    </div>
+  )
+}
