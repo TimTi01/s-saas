@@ -1,0 +1,193 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common'
+import type {
+  Channel,
+  ControlMode,
+  ConversationRow,
+  ConversationStatus,
+  CustomerRow,
+  Id,
+  MessageRow,
+  MessageSender,
+  SessionUser,
+} from '../common/types.js'
+import { newId, validatePhone } from '../common/util.js'
+import { CustomersService } from '../customers/customers.service.js'
+import { DataStore } from '../store/data-store.js'
+import { WhatsappError, WhatsappGateway } from '../whatsapp/whatsapp.gateway.js'
+
+@Injectable()
+export class ConversationsService {
+  private readonly log = new Logger('ConversationsService')
+
+  constructor(
+    private readonly store: DataStore,
+    private readonly customers: CustomersService,
+    private readonly whatsapp: WhatsappGateway,
+  ) {}
+
+  /** Loads a conversation of the given company. Other companies' ids look like "not found". */
+  async getOwn(companyId: Id, id: Id): Promise<ConversationRow> {
+    const conv = await this.store.table('conversations').get(id)
+    if (!conv || conv.companyId !== companyId) throw new NotFoundException('Conversation not found.')
+    return conv
+  }
+
+  async create(
+    user: SessionUser,
+    input: { phone: string; channel: Channel; name?: string; context?: string },
+  ): Promise<{ conversationId: Id; customerReused: boolean }> {
+    const phoneError = validatePhone(input.phone)
+    if (phoneError) throw new BadRequestException(phoneError)
+
+    const { customer, reused } = await this.customers.upsertByPhone(
+      user.companyId,
+      input.phone,
+      input.name?.trim() || null,
+    )
+    const existing = await this.store.table('conversations').findOne({
+      companyId: user.companyId,
+      customerId: customer.id,
+      channel: input.channel,
+    })
+    // One customer, one chat per channel.
+    if (existing) {
+      throw new ConflictException({
+        message: 'A conversation with this phone number already exists.',
+        existingConversationId: existing.id,
+      })
+    }
+    const conv = await this.insertConversation(user.companyId, customer, {
+      initialContext: input.context?.trim() || null,
+    })
+    return { conversationId: conv.id, customerReused: reused }
+  }
+
+  async insertConversation(
+    companyId: Id,
+    customer: CustomerRow,
+    opts: {
+      initialContext?: string | null
+      externalChatId?: string | null
+      controlMode?: ControlMode
+      status?: ConversationStatus
+    } = {},
+  ): Promise<ConversationRow> {
+    const now = Date.now()
+    return this.store.table('conversations').insert({
+      id: newId('co'),
+      companyId,
+      customerId: customer.id,
+      channel: 'whatsapp',
+      status: opts.status ?? 'ai_working',
+      controlMode: opts.controlMode ?? 'ai',
+      initialContext: opts.initialContext ?? null,
+      unread: false,
+      createdAt: now,
+      lastMessageAt: now,
+      externalChatId: opts.externalChatId ?? null,
+    })
+  }
+
+  async addMessage(
+    conv: ConversationRow,
+    sender: MessageSender,
+    body: string,
+    opts: { externalId?: string | null; at?: number } = {},
+  ): Promise<MessageRow> {
+    const at = opts.at ?? Date.now()
+    const msg = await this.store.table('messages').insert({
+      id: newId('m'),
+      companyId: conv.companyId,
+      conversationId: conv.id,
+      sender,
+      body,
+      createdAt: at,
+      externalId: opts.externalId ?? null,
+    })
+    const fresh = await this.store.table('conversations').get(conv.id)
+    if (fresh && at > fresh.lastMessageAt) {
+      await this.store.table('conversations').update(conv.id, { lastMessageAt: at })
+    }
+    return msg
+  }
+
+  async patch(id: Id, patch: Partial<Omit<ConversationRow, 'id'>>): Promise<ConversationRow> {
+    return this.store.table('conversations').update(id, patch)
+  }
+
+  async markRead(companyId: Id, id: Id): Promise<void> {
+    const conv = await this.getOwn(companyId, id)
+    if (conv.unread) await this.patch(id, { unread: false })
+  }
+
+  async setStatus(companyId: Id, id: Id, status: ConversationStatus): Promise<void> {
+    await this.getOwn(companyId, id)
+    await this.patch(id, { status })
+  }
+
+  /** Manager takes the chat from the AI, or hands it back. */
+  async setControl(user: SessionUser, id: Id, mode: ControlMode): Promise<void> {
+    const conv = await this.getOwn(user.companyId, id)
+    await this.patch(id, {
+      controlMode: mode,
+      status: mode === 'manager' ? 'manager_handling' : 'ai_working',
+    })
+    await this.addMessage(
+      conv,
+      'system',
+      mode === 'manager'
+        ? `${user.name} took over the conversation. The AI is paused.`
+        : 'The conversation was handed back to the AI.',
+    )
+  }
+
+  /** Sends a message written by a manager through WhatsApp and stores it. */
+  async sendManagerMessage(user: SessionUser, id: Id, text: string): Promise<void> {
+    const conv = await this.getOwn(user.companyId, id)
+    if (conv.controlMode !== 'manager') {
+      throw new BadRequestException('Take over the conversation before writing to the customer.')
+    }
+    const body = text.trim()
+    if (!body) throw new BadRequestException('Write a message first.')
+
+    const chatId = await this.chatIdFor(conv)
+    let externalId: string | null = null
+    try {
+      externalId = (await this.whatsapp.sendText(chatId, body)).id
+    } catch (err) {
+      this.log.warn(`Manager message not sent: ${(err as Error).message}`)
+      throw new BadRequestException(
+        err instanceof WhatsappError
+          ? 'The message could not be sent through WhatsApp. Check that the WhatsApp session is connected.'
+          : 'The message could not be sent.',
+      )
+    }
+    await this.addMessage(conv, 'manager', body, { externalId })
+    if (conv.status === 'closed') await this.patch(id, { status: 'manager_handling' })
+  }
+
+  /** The WhatsApp chat id of a conversation, looked up from the phone number on first use. */
+  async chatIdFor(conv: ConversationRow): Promise<string> {
+    if (conv.externalChatId) return conv.externalChatId
+    const customer = await this.store.table('customers').get(conv.customerId)
+    if (!customer) throw new NotFoundException('Customer not found.')
+    let chatId: string | null
+    try {
+      chatId = await this.whatsapp.resolveChatId(customer.phone)
+    } catch (err) {
+      this.log.warn(`Could not look up ${customer.phoneKey}: ${(err as Error).message}`)
+      throw new BadRequestException(
+        'Could not reach WhatsApp. Check that the WhatsApp session is connected.',
+      )
+    }
+    if (!chatId) throw new BadRequestException('This phone number is not registered on WhatsApp.')
+    await this.patch(conv.id, { externalChatId: chatId })
+    return chatId
+  }
+}

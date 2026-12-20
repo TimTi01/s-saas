@@ -1,0 +1,14 @@
+# Secrets and runtime data: never commit these
+.env
+*.env.local
+waha/
+data/
+*.log
+
+# Tooling
+node_modules/
+dist/
+.DS_Store
+
+# Local dev logs
+*.log

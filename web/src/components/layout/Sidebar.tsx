@@ -18,12 +18,12 @@ const NAV = [
 ]
 
 export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
-  const { user, company } = useRequiredTenant()
+  const { user, company, settings } = useRequiredTenant()
   const navigate = useNavigate()
 
-  function handleLogout() {
+  async function handleLogout() {
     onNavigate?.()
-    logout()
+    await logout()
     navigate('/login', { replace: true })
   }
 
@@ -35,7 +35,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         </div>
         <div className="min-w-0 leading-tight">
           <p className="truncate text-sm font-semibold">{APP_NAME}</p>
-          <p className="truncate text-xs text-muted-foreground">{company.name}</p>
+          <p className="truncate text-xs text-muted-foreground">{settings.companyName || company.name}</p>
         </div>
       </div>
 
@@ -70,7 +70,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
             <p className="truncate text-sm font-medium">{user.name}</p>
             <p className="truncate text-xs text-muted-foreground">{user.email}</p>
           </div>
-          <Button variant="ghost" size="icon" onClick={handleLogout} aria-label="Log out" title="Log out">
+          <Button variant="ghost" size="icon" onClick={() => void handleLogout()} aria-label="Log out" title="Log out">
             <LogOut />
           </Button>
         </div>

@@ -1,16 +1,6 @@
-import { getState, updateState } from '@/data/store'
-import type {
-  AppState,
-  Channel,
-  ControlMode,
-  Conversation,
-  ConversationStatus,
-  ID,
-  MessageSender,
-} from '@/data/types'
-import { validatePhone } from '@/lib/phone'
-import { demoAiReply } from './ai-demo'
-import { currentUser, uid, upsertCustomer } from './session'
+import { api, ApiError } from '@/api/client'
+import { patchSnapshot, refresh } from '@/data/store'
+import type { Channel, ControlMode, ConversationStatus, ID } from '@/data/types'
 
 export type CreateConversationResult =
   | { ok: true; conversationId: ID; customerReused: boolean }
@@ -23,168 +13,63 @@ export interface CreateConversationInput {
   context?: string
 }
 
-export function createConversation(input: CreateConversationInput): CreateConversationResult {
-  const phoneError = validatePhone(input.phone)
-  if (phoneError) return { ok: false, error: phoneError }
-
-  const user = currentUser()
-  const now = Date.now()
-  let result: CreateConversationResult = { ok: false, error: 'Unknown error.' }
-
-  updateState((s) => {
-    const { state, customer, reused } = upsertCustomer(
-      s,
-      user.companyId,
-      input.phone,
-      input.name?.trim() || null,
-      now,
-    )
-    // One customer, one chat per channel.
-    const existing = state.conversations.find(
-      (c) =>
-        c.companyId === user.companyId &&
-        c.customerId === customer.id &&
-        c.channel === input.channel,
-    )
-    if (existing) {
-      result = {
-        ok: false,
-        error: 'A conversation with this phone number already exists.',
-        existingConversationId: existing.id,
-      }
-      return s
-    }
-    const conversation: Conversation = {
-      id: uid('co'),
-      companyId: user.companyId,
-      customerId: customer.id,
+export async function createConversation(
+  input: CreateConversationInput,
+): Promise<CreateConversationResult> {
+  try {
+    const result = await api<{ conversationId: ID; customerReused: boolean }>('POST', '/conversations', {
+      phone: input.phone,
       channel: input.channel,
-      status: 'ai_working',
-      controlMode: 'ai',
-      initialContext: input.context?.trim() || null,
-      unread: false,
-      createdAt: now,
-      lastMessageAt: now,
+      name: input.name?.trim() || undefined,
+      context: input.context?.trim() || undefined,
+    })
+    await refresh(true)
+    return { ok: true, ...result }
+  } catch (err) {
+    if (err instanceof ApiError) {
+      const existing = (err.body as { existingConversationId?: ID } | null)?.existingConversationId
+      return { ok: false, error: err.message, existingConversationId: existing }
     }
-    result = { ok: true, conversationId: conversation.id, customerReused: reused }
-    return { ...state, conversations: [...state.conversations, conversation] }
-  })
-  return result
-}
-
-function patchConversation(
-  s: AppState,
-  id: ID,
-  companyId: ID,
-  patch: Partial<Conversation>,
-): AppState {
-  return {
-    ...s,
-    conversations: s.conversations.map((c) =>
-      c.id === id && c.companyId === companyId ? { ...c, ...patch } : c,
-    ),
+    throw err
   }
 }
 
-function appendMessage(
-  s: AppState,
-  conv: Conversation,
-  sender: MessageSender,
-  body: string,
-  now: number,
-): AppState {
-  return {
+/** Marks a chat as read. Shown at once, confirmed by the server in the background. */
+export async function markRead(id: ID): Promise<void> {
+  patchSnapshot((s) => ({
     ...s,
-    messages: [
-      ...s.messages,
-      { id: uid('m'), companyId: conv.companyId, conversationId: conv.id, sender, body, createdAt: now },
-    ],
-    conversations: s.conversations.map((c) =>
-      c.id === conv.id ? { ...c, lastMessageAt: now } : c,
-    ),
+    conversations: s.conversations.map((c) => (c.id === id ? { ...c, unread: false } : c)),
+  }))
+  try {
+    await api('POST', `/conversations/${id}/read`)
+  } catch {
+    // Not critical: the next refresh restores the real state.
   }
 }
 
-function ownConversation(id: ID): Conversation | undefined {
-  const user = currentUser()
-  return getState().conversations.find((c) => c.id === id && c.companyId === user.companyId)
+export async function setStatus(id: ID, status: ConversationStatus): Promise<void> {
+  patchSnapshot((s) => ({
+    ...s,
+    conversations: s.conversations.map((c) => (c.id === id ? { ...c, status } : c)),
+  }))
+  try {
+    await api('PUT', `/conversations/${id}/status`, { status })
+  } finally {
+    await refresh(true)
+  }
 }
 
-export function markRead(id: ID): void {
-  const conv = ownConversation(id)
-  if (!conv || !conv.unread) return
-  updateState((s) => patchConversation(s, id, conv.companyId, { unread: false }))
+/** Manager takes the chat over from the AI, or hands it back. */
+export async function setControl(id: ID, mode: ControlMode): Promise<void> {
+  try {
+    await api('PUT', `/conversations/${id}/control`, { mode })
+  } finally {
+    await refresh(true)
+  }
 }
 
-export function setStatus(id: ID, status: ConversationStatus): void {
-  const conv = ownConversation(id)
-  if (!conv) return
-  updateState((s) => patchConversation(s, id, conv.companyId, { status }))
-}
-
-export function setControl(id: ID, mode: ControlMode): void {
-  const conv = ownConversation(id)
-  if (!conv) return
-  const now = Date.now()
-  const note =
-    mode === 'manager'
-      ? `${currentUser().name} took over the conversation. The AI is paused.`
-      : 'The conversation was handed back to the AI.'
-  updateState((s) =>
-    appendMessage(
-      patchConversation(s, id, conv.companyId, {
-        controlMode: mode,
-        status: mode === 'manager' ? 'manager_handling' : 'ai_working',
-      }),
-      conv,
-      'system',
-      note,
-      now,
-    ),
-  )
-}
-
-export function sendManagerMessage(id: ID, body: string): void {
-  const conv = ownConversation(id)
-  const text = body.trim()
-  if (!conv || !text || conv.controlMode !== 'manager') return
-  updateState((s) =>
-    patchConversation(appendMessage(s, conv, 'manager', text, Date.now()), id, conv.companyId, {
-      status: conv.status === 'closed' ? 'manager_handling' : conv.status,
-    }),
-  )
-}
-
-/**
- * Demo helper: pretends the customer wrote a message and, if the AI is in
- * control, schedules a canned AI reply. Removed once WhatsApp is connected.
- */
-export function simulateCustomerMessage(id: ID, body: string): void {
-  const conv = ownConversation(id)
-  const text = body.trim()
-  if (!conv || !text) return
-  const companyId = conv.companyId
-
-  updateState((s) =>
-    patchConversation(appendMessage(s, conv, 'customer', text, Date.now()), id, companyId, {
-      unread: true,
-      status:
-        conv.controlMode === 'ai' && conv.status !== 'needs_manager'
-          ? 'ai_working'
-          : conv.status,
-    }),
-  )
-
-  if (conv.controlMode !== 'ai' || conv.status === 'needs_manager') return
-
-  window.setTimeout(() => {
-    const fresh = getState().conversations.find((c) => c.id === id && c.companyId === companyId)
-    if (!fresh || fresh.controlMode !== 'ai') return
-    const reply = demoAiReply(text)
-    updateState((s) =>
-      patchConversation(appendMessage(s, fresh, 'ai', reply.text, Date.now()), id, companyId, {
-        status: reply.needsManager ? 'needs_manager' : 'waiting_customer',
-      }),
-    )
-  }, 1400)
+/** Sends a message to the customer through WhatsApp. Throws if it could not be sent. */
+export async function sendManagerMessage(id: ID, text: string): Promise<void> {
+  await api('POST', `/conversations/${id}/messages`, { text })
+  await refresh(true)
 }

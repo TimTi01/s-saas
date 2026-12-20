@@ -1,72 +1,127 @@
 import { useSyncExternalStore } from 'react'
-import { createSeed, DATA_VERSION } from './seed'
-import type { AppState } from './types'
+import { api, ApiError } from '@/api/client'
+import type {
+  Company,
+  CompanySettings,
+  Conversation,
+  Customer,
+  Lead,
+  LeadEvent,
+  Message,
+  User,
+} from './types'
 
 /**
- * Tiny external store persisted to localStorage. It stands in for the backend
- * until a real API exists: services/ is the only layer that mutates it.
+ * Client-side copy of the signed-in company's data. The backend is the source
+ * of truth: this store loads one snapshot, polls for changes (cheap, thanks to
+ * the revision number) and lets services patch it optimistically.
  */
-const STORAGE_KEY = 'ai-sales-assistant:data'
-
-type Listener = () => void
-const listeners = new Set<Listener>()
-
-function load(): AppState {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    if (raw) {
-      const parsed = JSON.parse(raw) as AppState
-      if (parsed.version === DATA_VERSION) return parsed
-    }
-  } catch {
-    // Corrupted or unavailable storage: fall back to fresh demo data.
-  }
-  return createSeed()
+export interface Snapshot {
+  revision: number
+  user: User
+  company: Company
+  settings: CompanySettings
+  customers: Customer[]
+  conversations: Conversation[]
+  messages: Message[]
+  leads: Lead[]
+  leadEvents: LeadEvent[]
 }
 
-let state: AppState = load()
+export type Phase = 'loading' | 'anonymous' | 'ready' | 'failed'
 
-function persist() {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
-  } catch {
-    // Storage full or blocked: keep working in memory.
-  }
+export interface StoreState {
+  phase: Phase
+  snapshot: Snapshot | null
+  /** True while the server cannot be reached; the last known data stays visible. */
+  offline: boolean
+  failure: string | null
 }
 
-function emit() {
+type SnapshotResponse = ({ changed: false; revision: number } | ({ changed: true } & Snapshot))
+
+const POLL_MS = 4000
+
+let state: StoreState = { phase: 'loading', snapshot: null, offline: false, failure: null }
+const listeners = new Set<() => void>()
+
+function set(next: Partial<StoreState>) {
+  state = { ...state, ...next }
   listeners.forEach((l) => l())
 }
 
-export function getState(): AppState {
+export function getState(): StoreState {
   return state
 }
 
-export function updateState(updater: (s: AppState) => AppState): void {
-  state = updater(state)
-  persist()
-  emit()
+export function useStore(): StoreState {
+  return useSyncExternalStore(subscribe, getState)
 }
 
-export function resetDemoData(): void {
-  state = createSeed(Date.now(), state.sessionUserId)
-  persist()
-  emit()
-}
-
-function subscribe(listener: Listener) {
+function subscribe(listener: () => void) {
   listeners.add(listener)
   return () => listeners.delete(listener)
 }
 
-export function useAppState(): AppState {
-  return useSyncExternalStore(subscribe, getState)
+async function load(force: boolean): Promise<void> {
+  const rev = state.snapshot?.revision
+  try {
+    const data = await api<SnapshotResponse>(
+      'GET',
+      `/snapshot${!force && rev !== undefined ? `?rev=${rev}` : ''}`,
+    )
+    if (!data.changed) {
+      if (state.offline) set({ offline: false })
+      return
+    }
+    const { changed: _changed, ...snapshot } = data
+    set({ phase: 'ready', snapshot, offline: false, failure: null })
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 401) {
+      set({ phase: 'anonymous', snapshot: null, offline: false, failure: null })
+    } else if (state.snapshot) {
+      set({ offline: true })
+    } else {
+      set({ phase: 'failed', failure: err instanceof Error ? err.message : 'Could not load data.' })
+    }
+  }
 }
 
-// Keep several open tabs in sync.
-window.addEventListener('storage', (e) => {
-  if (e.key === STORAGE_KEY) {
-    state = load()
-    emit()
-  }
+// Refreshes run one after another, so a refresh asked for after a change can
+// never be answered with older data by a poll that started earlier.
+let chain: Promise<void> = Promise.resolve()
+let queued = 0
+
+/** Reloads the data. `force` skips the "nothing changed" shortcut. */
+export function refresh(force = false): Promise<void> {
+  queued += 1
+  const run = chain.then(() => load(force)).finally(() => {
+    queued -= 1
+  })
+  chain = run.catch(() => undefined)
+  return run
+}
+
+/** Changes the local copy at once, before the server has answered (used for drag and drop). */
+export function patchSnapshot(fn: (s: Snapshot) => Snapshot): void {
+  if (state.snapshot) set({ snapshot: fn(state.snapshot) })
+}
+
+/** Forget everything after logging out. */
+export function clearSession(): void {
+  set({ phase: 'anonymous', snapshot: null, offline: false, failure: null })
+}
+
+export function retryLoading(): void {
+  set({ phase: 'loading', failure: null })
+  void refresh(true)
+}
+
+// Start: find out whether a session exists, then keep the data fresh.
+void refresh(true)
+setInterval(() => {
+  if (state.phase === 'ready' && !document.hidden && queued === 0) void refresh()
+}, POLL_MS)
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && state.phase === 'ready') void refresh()
 })

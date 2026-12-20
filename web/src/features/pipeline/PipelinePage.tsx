@@ -19,6 +19,7 @@ import { Switch } from '@/components/ui/switch'
 import { STAGES } from '@/data/constants'
 import type { StageId } from '@/data/types'
 import { useRequiredTenant } from '@/hooks/useTenant'
+import { run } from '@/lib/errors'
 import { moveLead } from '@/services/leads.service'
 import { KanbanColumn } from './KanbanColumn'
 import { LeadCard, LeadCardView } from './LeadCard'
@@ -75,7 +76,7 @@ export function PipelinePage() {
     }, 0)
     const stage = e.over?.id
     if (stage && STAGES.some((s) => s.id === stage)) {
-      moveLead(String(e.active.id), stage as StageId)
+      run(moveLead(String(e.active.id), stage as StageId))
     }
   }
 

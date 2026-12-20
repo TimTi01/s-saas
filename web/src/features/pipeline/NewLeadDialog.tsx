@@ -12,6 +12,7 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { reportError } from '@/lib/errors'
 import { validatePhone } from '@/lib/phone'
 import { createLead } from '@/services/leads.service'
 
@@ -30,6 +31,7 @@ export function NewLeadDialog({ open, onOpenChange, onCreated }: Props) {
   const [value, setValue] = useState('')
   const [notes, setNotes] = useState('')
   const [errors, setErrors] = useState<Errors>({})
+  const [submitting, setSubmitting] = useState(false)
 
   function reset() {
     setName('')
@@ -45,7 +47,7 @@ export function NewLeadDialog({ open, onOpenChange, onCreated }: Props) {
     onOpenChange(next)
   }
 
-  function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     const next: Errors = {}
     if (!name.trim()) next.name = 'Customer name is required.'
@@ -59,7 +61,16 @@ export function NewLeadDialog({ open, onOpenChange, onCreated }: Props) {
     setErrors(next)
     if (Object.keys(next).length > 0) return
 
-    const result = createLead({ name, phone, description, value: amount, notes })
+    setSubmitting(true)
+    let result
+    try {
+      result = await createLead({ name, phone, description, value: amount, notes })
+    } catch (err) {
+      reportError(err)
+      return
+    } finally {
+      setSubmitting(false)
+    }
     if (!result.ok) {
       setErrors({ phone: result.error })
       return
@@ -72,7 +83,7 @@ export function NewLeadDialog({ open, onOpenChange, onCreated }: Props) {
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-lg">
-        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+        <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4" noValidate>
           <DialogHeader>
             <DialogTitle>New lead</DialogTitle>
             <DialogDescription>
@@ -155,7 +166,9 @@ export function NewLeadDialog({ open, onOpenChange, onCreated }: Props) {
             <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit">Create lead</Button>
+            <Button type="submit" disabled={submitting}>
+              Create lead
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>

@@ -1,4 +1,4 @@
-import { Eye, EyeOff, Sparkles } from 'lucide-react'
+import { Eye, EyeOff, Loader2, Sparkles } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Navigate, useLocation } from 'react-router'
 import { Button } from '@/components/ui/button'
@@ -6,28 +6,34 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { APP_NAME } from '@/config'
-import { useTenant } from '@/hooks/useTenant'
+import { useStore } from '@/data/store'
 import { login } from '@/services/auth.service'
 
-const DEMO_ACCOUNTS = [
-  { label: 'Brightview Windows', username: 'anna', password: 'demo1234' },
-  { label: 'Northside Joinery', username: 'ben', password: 'demo1234' },
-]
-
 export function LoginPage() {
-  const tenant = useTenant()
+  const { phase } = useStore()
   const location = useLocation()
   const [identifier, setIdentifier] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
 
   const redirectTo = (location.state as { from?: string } | null)?.from ?? '/'
-  if (tenant) return <Navigate to={redirectTo} replace />
+  if (phase === 'ready') return <Navigate to={redirectTo} replace />
+  if (phase === 'loading') {
+    return (
+      <div className="grid min-h-svh place-items-center text-muted-foreground">
+        <Loader2 className="size-6 animate-spin" aria-label="Loading" />
+      </div>
+    )
+  }
 
-  function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    const result = login(identifier, password)
+    setSubmitting(true)
+    setError(null)
+    const result = await login(identifier, password)
+    setSubmitting(false)
     if (!result.ok) setError(result.error)
   }
 
@@ -96,38 +102,11 @@ export function LoginPage() {
                   {error}
                 </p>
               )}
-              <Button type="submit" className="w-full" size="lg">
+              <Button type="submit" className="w-full" size="lg" disabled={submitting}>
+                {submitting && <Loader2 className="animate-spin" data-icon="inline-start" />}
                 Log in
               </Button>
             </form>
-          </CardContent>
-        </Card>
-
-        <Card size="sm">
-          <CardContent className="space-y-2">
-            <p className="text-xs font-medium text-muted-foreground">
-              Demo accounts (mock data, stored in this browser only)
-            </p>
-            {DEMO_ACCOUNTS.map((a) => (
-              <div key={a.username} className="flex items-center justify-between gap-2 text-sm">
-                <span>
-                  <span className="font-medium">{a.label}</span>
-                  <span className="text-muted-foreground"> · {a.username} / {a.password}</span>
-                </span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    setIdentifier(a.username)
-                    setPassword(a.password)
-                    setError(null)
-                  }}
-                >
-                  Fill in
-                </Button>
-              </div>
-            ))}
           </CardContent>
         </Card>
       </div>

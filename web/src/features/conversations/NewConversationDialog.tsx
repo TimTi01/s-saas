@@ -16,6 +16,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { CHANNELS } from '@/data/constants'
 import type { Channel, ID } from '@/data/types'
+import { reportError } from '@/lib/errors'
 import { validatePhone } from '@/lib/phone'
 import { createConversation } from '@/services/conversations.service'
 
@@ -34,6 +35,7 @@ export function NewConversationDialog({ open, onOpenChange }: Props) {
   const [context, setContext] = useState('')
   const [phoneError, setPhoneError] = useState<string | null>(null)
   const [existingId, setExistingId] = useState<ID | null>(null)
+  const [submitting, setSubmitting] = useState(false)
 
   function reset() {
     setPhone('')
@@ -49,14 +51,23 @@ export function NewConversationDialog({ open, onOpenChange }: Props) {
     onOpenChange(next)
   }
 
-  function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     const error = validatePhone(phone)
     if (error) {
       setPhoneError(error)
       return
     }
-    const result = createConversation({ phone, channel, name, context })
+    setSubmitting(true)
+    let result
+    try {
+      result = await createConversation({ phone, channel, name, context })
+    } catch (err) {
+      reportError(err)
+      return
+    } finally {
+      setSubmitting(false)
+    }
     if (!result.ok) {
       setPhoneError(result.error)
       setExistingId(result.existingConversationId ?? null)
@@ -70,7 +81,7 @@ export function NewConversationDialog({ open, onOpenChange }: Props) {
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-lg">
-        <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+        <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4" noValidate>
           <DialogHeader>
             <DialogTitle>New conversation</DialogTitle>
             <DialogDescription>
@@ -152,7 +163,9 @@ export function NewConversationDialog({ open, onOpenChange }: Props) {
             <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit">Create conversation</Button>
+            <Button type="submit" disabled={submitting}>
+              Create conversation
+            </Button>
           </DialogFooter>
         </form>
       </DialogContent>

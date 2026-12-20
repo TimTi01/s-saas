@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { useAppState } from '@/data/store'
+import { useStore } from '@/data/store'
 import type {
   Company,
   CompanySettings,
@@ -23,31 +23,16 @@ export interface TenantData {
 }
 
 /**
- * Data of the signed-in user's company only. Every list is filtered by
- * companyId, so one company can never see another company's records.
+ * Data of the signed-in user's company. The backend only ever sends the
+ * user's own company, so nothing from another company can appear here.
  */
 export function useTenant(): TenantData | null {
-  const state = useAppState()
+  const { snapshot } = useStore()
   return useMemo(() => {
-    const user = state.users.find((u) => u.id === state.sessionUserId)
-    if (!user) return null
-    const companyId = user.companyId
-    const company = state.companies.find((c) => c.id === companyId)
-    const settings = state.settings[companyId]
-    if (!company || !settings) return null
-    const own = <T extends { companyId: string }>(list: T[]) =>
-      list.filter((x) => x.companyId === companyId)
-    return {
-      user,
-      company,
-      settings,
-      customers: own(state.customers),
-      conversations: own(state.conversations),
-      messages: own(state.messages),
-      leads: own(state.leads),
-      leadEvents: own(state.leadEvents),
-    }
-  }, [state])
+    if (!snapshot) return null
+    const { revision: _revision, ...data } = snapshot
+    return data
+  }, [snapshot])
 }
 
 /** Same as useTenant but for screens that are only rendered after login. */

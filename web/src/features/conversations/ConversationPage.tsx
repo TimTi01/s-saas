@@ -6,11 +6,11 @@ import { SimpleSelect } from '@/components/SimpleSelect'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { CHANNEL_LABEL, CONVERSATION_STATUSES } from '@/data/constants'
 import type { ConversationStatus, Message } from '@/data/types'
 import { useRequiredTenant } from '@/hooks/useTenant'
+import { reportError, run } from '@/lib/errors'
 import { dayKey, formatDate, formatTime, initials } from '@/lib/format'
 import { displayPhone } from '@/lib/phone'
 import { cn } from '@/lib/utils'
@@ -19,7 +19,6 @@ import {
   sendManagerMessage,
   setControl,
   setStatus,
-  simulateCustomerMessage,
 } from '@/services/conversations.service'
 
 const STATUS_OPTIONS = CONVERSATION_STATUSES.map((s) => ({ value: s.id, label: s.label }))
@@ -44,7 +43,6 @@ export function ConversationPage() {
   const relatedLeads = leads.filter((l) => l.customerId === customer?.id)
 
   const [draft, setDraft] = useState('')
-  const [demoText, setDemoText] = useState('')
   const scroller = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -72,16 +70,22 @@ export function ConversationPage() {
   const managerInControl = conversation.controlMode === 'manager'
   const displayName = customer.name ?? displayPhone(customer.phone)
 
-  function send() {
-    if (!draft.trim()) return
-    sendManagerMessage(conversation!.id, draft)
+  async function send() {
+    const text = draft
+    if (!text.trim()) return
     setDraft('')
+    try {
+      await sendManagerMessage(conversation!.id, text)
+    } catch (err) {
+      setDraft(text)
+      reportError(err)
+    }
   }
 
   function onKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
-      send()
+      void send()
     }
   }
 
@@ -117,14 +121,14 @@ export function ConversationPage() {
         <div className="flex w-full items-center gap-2 sm:w-auto">
           <SimpleSelect<ConversationStatus>
             value={conversation.status}
-            onValueChange={(s) => setStatus(conversation.id, s)}
+            onValueChange={(s) => run(setStatus(conversation.id, s))}
             options={STATUS_OPTIONS}
             className="min-w-0 flex-1 sm:w-48 sm:flex-none"
             aria-label="Conversation status"
           />
           <Button
             variant={managerInControl ? 'default' : 'outline'}
-            onClick={() => setControl(conversation.id, managerInControl ? 'ai' : 'manager')}
+            onClick={() => run(setControl(conversation.id, managerInControl ? 'ai' : 'manager'))}
           >
             {managerInControl ? <Bot data-icon="inline-start" /> : <UserRound data-icon="inline-start" />}
             {managerInControl ? 'Hand back to AI' : 'Take over'}
@@ -205,28 +209,6 @@ export function ConversationPage() {
           </p>
         )}
 
-        <details className="text-xs text-muted-foreground">
-          <summary className="cursor-pointer select-none">Demo tools</summary>
-          <form
-            className="mt-2 flex gap-2"
-            onSubmit={(e) => {
-              e.preventDefault()
-              if (!demoText.trim()) return
-              simulateCustomerMessage(conversation.id, demoText)
-              setDemoText('')
-            }}
-          >
-            <Input
-              value={demoText}
-              onChange={(e) => setDemoText(e.target.value)}
-              placeholder='Pretend to be the customer, e.g. "How much for 3 windows?"'
-              aria-label="Simulate customer message"
-            />
-            <Button type="submit" variant="outline" disabled={!demoText.trim()}>
-              Send as customer
-            </Button>
-          </form>
-        </details>
       </div>
     </div>
   )

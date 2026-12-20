@@ -1,0 +1,94 @@
+import { Injectable, Logger } from '@nestjs/common'
+import { env } from '../config/env.js'
+import { sleep } from '../common/util.js'
+
+export interface ChatMessage {
+  role: 'system' | 'user' | 'assistant'
+  content: string
+}
+
+export class AiError extends Error {
+  constructor(
+    message: string,
+    readonly retryable: boolean,
+  ) {
+    super(message)
+  }
+}
+
+@Injectable()
+export class DeepseekClient {
+  private readonly log = new Logger('DeepseekClient')
+
+  get enabled(): boolean {
+    return env.DEEPSEEK_API_KEY.length > 0
+  }
+
+  /** Asks the model for a JSON answer. Retries once on empty or temporary errors. */
+  async completeJson(messages: ChatMessage[]): Promise<string> {
+    let lastError: AiError | undefined
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        const content = await this.request(messages)
+        if (content.trim()) return content
+        lastError = new AiError('The model returned an empty answer.', true)
+      } catch (err) {
+        if (!(err instanceof AiError)) throw err
+        lastError = err
+        if (!err.retryable) throw err
+      }
+      await sleep(800 * attempt)
+    }
+    throw lastError ?? new AiError('Unknown AI error.', false)
+  }
+
+  private async request(messages: ChatMessage[]): Promise<string> {
+    let res: Response
+    try {
+      res = await fetch(`${env.DEEPSEEK_BASE_URL}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${env.DEEPSEEK_API_KEY}`,
+        },
+        body: JSON.stringify({
+          model: env.DEEPSEEK_MODEL,
+          messages,
+          temperature: 0.4,
+          // Short human-sized replies keep the cost per conversation tiny.
+          max_tokens: 400,
+          response_format: { type: 'json_object' },
+          // Thinking mode is slower and more expensive; not needed for chat replies.
+          thinking: { type: 'disabled' },
+          stream: false,
+        }),
+        signal: AbortSignal.timeout(40_000),
+      })
+    } catch (err) {
+      throw new AiError(`DeepSeek is not reachable: ${(err as Error).message}`, true)
+    }
+
+    if (!res.ok) {
+      const detail = (await res.text().catch(() => '')).slice(0, 200)
+      const retryable = res.status === 429 || res.status >= 500
+      const hint =
+        res.status === 401
+          ? ' (check DEEPSEEK_API_KEY)'
+          : res.status === 402
+            ? ' (insufficient balance on the DeepSeek account)'
+            : ''
+      throw new AiError(`DeepSeek answered ${res.status}${hint}: ${detail}`, retryable)
+    }
+
+    const data = (await res.json()) as {
+      choices?: { message?: { content?: string | null } }[]
+      usage?: { prompt_tokens?: number; completion_tokens?: number; prompt_cache_hit_tokens?: number }
+    }
+    const u = data.usage
+    // Token counts only. Message text is never logged.
+    this.log.log(
+      `usage in=${u?.prompt_tokens ?? '?'} (cached ${u?.prompt_cache_hit_tokens ?? 0}) out=${u?.completion_tokens ?? '?'}`,
+    )
+    return data.choices?.[0]?.message?.content ?? ''
+  }
+}

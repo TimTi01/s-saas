@@ -7,10 +7,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { resetDemoData } from '@/data/store'
 import type { CompanySettings } from '@/data/types'
 import { useRequiredTenant } from '@/hooks/useTenant'
-import { uid } from '@/services/session'
+import { reportError } from '@/lib/errors'
 import { saveSettings } from '@/services/settings.service'
 
 type TextKey = Exclude<keyof CompanySettings, 'faq'>
@@ -53,12 +52,16 @@ export function SettingsPage() {
     )
   }
 
-  function save() {
-    saveSettings({
-      ...draft,
-      faq: draft.faq.filter((f) => f.question.trim() || f.answer.trim()),
-    })
-    toast.success('Settings saved. The AI assistant will use them in new replies.')
+  async function save() {
+    try {
+      await saveSettings({
+        ...draft,
+        faq: draft.faq.filter((f) => f.question.trim() || f.answer.trim()),
+      })
+      toast.success('Settings saved. The AI assistant will use them in new replies.')
+    } catch (err) {
+      reportError(err)
+    }
   }
 
   function updateFaq(id: string, patch: Partial<{ question: string; answer: string }>) {
@@ -133,7 +136,7 @@ export function SettingsPage() {
         <Button
           variant="outline"
           onClick={() =>
-            setDraft((d) => ({ ...d, faq: [...d.faq, { id: uid('faq'), question: '', answer: '' }] }))
+            setDraft((d) => ({ ...d, faq: [...d.faq, { id: `faq_${Math.random().toString(36).slice(2, 10)}`, question: '', answer: '' }] }))
           }
         >
           <Plus data-icon="inline-start" />
@@ -148,30 +151,6 @@ export function SettingsPage() {
         {text('restrictions', 'What the assistant must not do', 'e.g. never promise exact prices or dates, always hand over discount requests to a manager.', 4)}
       </Section>
 
-      <Card size="sm">
-        <CardHeader>
-          <CardTitle>Demo data</CardTitle>
-          <CardDescription>
-            This preview stores everything in your browser. Reset it to the original sample data for
-            both demo companies.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Button
-            variant="destructive"
-            onClick={() => {
-              if (window.confirm('Reset all demo data? Your changes will be lost.')) {
-                resetDemoData()
-                setDraft(settings)
-                toast.success('Demo data was reset.')
-              }
-            }}
-          >
-            Reset demo data
-          </Button>
-        </CardContent>
-      </Card>
-
       {dirty && (
         <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-background/95 p-3 backdrop-blur md:left-64">
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-1 sm:px-5 lg:px-5">
@@ -180,7 +159,7 @@ export function SettingsPage() {
               <Button variant="outline" onClick={() => setDraft(settings)}>
                 Discard
               </Button>
-              <Button onClick={save}>Save changes</Button>
+              <Button onClick={() => void save()}>Save changes</Button>
             </div>
           </div>
         </div>

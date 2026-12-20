@@ -1,0 +1,43 @@
+import { TriangleAlert } from 'lucide-react'
+import { useStore } from '@/data/store'
+import { useSystemStatus } from '@/services/system.service'
+
+/** Warns when something outside the page is not working: server, WhatsApp or the AI. */
+export function SystemBanner() {
+  const { offline } = useStore()
+  const system = useSystemStatus()
+
+  const warnings: string[] = []
+  if (offline) warnings.push('Connection to the server was lost. Trying again…')
+  if (system) {
+    const wa = system.whatsapp
+    if (wa.error) {
+      warnings.push('The WhatsApp service (WAHA) cannot be reached. Messages cannot be sent or received.')
+    } else if (wa.status !== 'WORKING') {
+      warnings.push(
+        `WhatsApp is not connected (status: ${wa.status ?? 'unknown'}). Open the WAHA dashboard and scan the QR code.`,
+      )
+    }
+    if (!system.ai.enabled) {
+      warnings.push('AI replies are off: no DeepSeek key is set. Every new chat goes to a manager.')
+    }
+    if (!system.webhookSecretConfigured) {
+      warnings.push('Incoming WhatsApp messages are blocked: the webhook secret is not set.')
+    }
+  }
+  if (warnings.length === 0) return null
+
+  return (
+    <div className="space-y-2 pb-4" role="status">
+      {warnings.map((w) => (
+        <div
+          key={w}
+          className="flex items-start gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-800 dark:text-amber-200"
+        >
+          <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+          {w}
+        </div>
+      ))}
+    </div>
+  )
+}

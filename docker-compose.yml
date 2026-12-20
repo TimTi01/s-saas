@@ -1,0 +1,66 @@
+# Runs everything: WhatsApp connection (WAHA), backend API and the website.
+#
+#   1. copy .env.example to .env and fill it in
+#   2. docker compose up -d --build
+#   3. open http://localhost:8080
+#
+# Only ports on 127.0.0.1 are published, so nothing is reachable from the internet.
+
+services:
+  waha:
+    image: devlikeapro/waha:noweb
+    restart: unless-stopped
+    environment:
+      WHATSAPP_API_KEY: ${WAHA_API_KEY:?Set WAHA_API_KEY in .env}
+      WAHA_DASHBOARD_USERNAME: admin
+      WAHA_DASHBOARD_PASSWORD: ${WAHA_DASHBOARD_PASSWORD:?Set WAHA_DASHBOARD_PASSWORD in .env}
+      WHATSAPP_SWAGGER_USERNAME: admin
+      WHATSAPP_SWAGGER_PASSWORD: ${WAHA_DASHBOARD_PASSWORD}
+      WHATSAPP_DEFAULT_ENGINE: NOWEB
+      WAHA_PRINT_QR: "False"
+      # Start the session on boot and keep it running after restarts.
+      WHATSAPP_START_SESSION: default
+      # Every WhatsApp message is sent to the backend inside the Docker network.
+      WHATSAPP_HOOK_URL: http://api:4000/api/webhooks/waha
+      WHATSAPP_HOOK_EVENTS: message.any
+      WHATSAPP_HOOK_HMAC_KEY: ${WAHA_WEBHOOK_HMAC_KEY:?Set WAHA_WEBHOOK_HMAC_KEY in .env}
+      WHATSAPP_HOOK_RETRIES_POLICY: exponential
+      WHATSAPP_HOOK_RETRIES_DELAY_SECONDS: "2"
+      WHATSAPP_HOOK_RETRIES_ATTEMPTS: "5"
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      # The linked WhatsApp account lives here. Do not share this folder.
+      - ./waha/sessions:/app/.sessions
+      - ./waha/media:/app/.media
+
+  api:
+    build: ./server
+    restart: unless-stopped
+    environment:
+      DATA_DIR: /data
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      COMPANY_TIMEZONE: ${COMPANY_TIMEZONE:-Asia/Bangkok}
+      WAHA_URL: http://waha:3000
+      WAHA_API_KEY: ${WAHA_API_KEY}
+      WAHA_SESSION: default
+      WAHA_WEBHOOK_HMAC_KEY: ${WAHA_WEBHOOK_HMAC_KEY}
+      WHATSAPP_COMPANY: ${WHATSAPP_COMPANY:-}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-flash}
+    volumes:
+      - api-data:/data
+    depends_on:
+      - waha
+
+  web:
+    build: ./web
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      - api
+
+volumes:
+  api-data:

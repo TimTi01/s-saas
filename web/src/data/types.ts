@@ -1,3 +1,5 @@
+// Types of the data the backend returns (see server/src/common/types.ts).
+
 export type ID = string
 
 export interface Company {
@@ -11,8 +13,6 @@ export interface User {
   name: string
   email: string
   username: string
-  /** Mock only. A real backend must store a password hash, never plain text. */
-  password: string
 }
 
 export type Channel = 'whatsapp'
@@ -115,17 +115,4 @@ export interface CompanySettings {
   warrantyConditions: string
   faq: FaqItem[]
   restrictions: string
-}
-
-export interface AppState {
-  version: number
-  sessionUserId: ID | null
-  companies: Company[]
-  users: User[]
-  customers: Customer[]
-  conversations: Conversation[]
-  messages: Message[]
-  leads: Lead[]
-  leadEvents: LeadEvent[]
-  settings: Record<ID, CompanySettings>
 }

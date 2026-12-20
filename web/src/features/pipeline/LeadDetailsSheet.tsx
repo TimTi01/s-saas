@@ -15,6 +15,7 @@ import type { LeadEvent, StageId } from '@/data/types'
 import { useRequiredTenant } from '@/hooks/useTenant'
 import { formatDate, formatDateTime, formatMoney } from '@/lib/format'
 import { displayPhone } from '@/lib/phone'
+import { run } from '@/lib/errors'
 import { markLeadLost, moveLead, reopenLead } from '@/services/leads.service'
 
 const STAGE_OPTIONS = STAGES.map((s) => ({ value: s.id, label: s.label }))
@@ -65,7 +66,7 @@ export function LeadDetailsSheet({ leadId, onClose }: Props) {
                   ) : (
                     <SimpleSelect<StageId>
                       value={lead.stage}
-                      onValueChange={(s) => moveLead(lead.id, s)}
+                      onValueChange={(s) => run(moveLead(lead.id, s))}
                       options={STAGE_OPTIONS}
                       className="w-full"
                       aria-label="Pipeline stage"
@@ -87,11 +88,11 @@ export function LeadDetailsSheet({ leadId, onClose }: Props) {
                   </Button>
                 )}
                 {lead.lost ? (
-                  <Button size="sm" onClick={() => reopenLead(lead.id)}>
+                  <Button size="sm" onClick={() => run(reopenLead(lead.id))}>
                     Return to pipeline
                   </Button>
                 ) : (
-                  <Button variant="destructive" size="sm" onClick={() => markLeadLost(lead.id)}>
+                  <Button variant="destructive" size="sm" onClick={() => run(markLeadLost(lead.id))}>
                     Mark as lost
                   </Button>
                 )}

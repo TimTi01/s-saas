@@ -1,8 +1,8 @@
-import { updateState } from '@/data/store'
+import { api } from '@/api/client'
+import { refresh } from '@/data/store'
 import type { CompanySettings } from '@/data/types'
-import { currentUser } from './session'
 
-export function saveSettings(settings: CompanySettings): void {
-  const { companyId } = currentUser()
-  updateState((s) => ({ ...s, settings: { ...s.settings, [companyId]: settings } }))
+export async function saveSettings(settings: CompanySettings): Promise<void> {
+  await api('PUT', '/settings', settings)
+  await refresh(true)
 }
