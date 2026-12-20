@@ -2,6 +2,12 @@ import { Injectable, Logger } from '@nestjs/common'
 import { env } from '../config/env.js'
 import { WhatsappError, WhatsappGateway } from './whatsapp.gateway.js'
 
+function messageId(id: unknown): string | null {
+  if (typeof id === 'string') return id
+  const serialized = (id as { _serialized?: unknown } | undefined)?._serialized
+  return typeof serialized === 'string' ? serialized : null
+}
+
 @Injectable()
 export class WahaGateway extends WhatsappGateway {
   private readonly log = new Logger('WahaGateway')
@@ -16,7 +22,7 @@ export class WahaGateway extends WhatsappGateway {
           ...(env.WAHA_API_KEY ? { 'X-Api-Key': env.WAHA_API_KEY } : {}),
         },
         body: body === undefined ? undefined : JSON.stringify(body),
-        signal: AbortSignal.timeout(20_000),
+        signal: AbortSignal.timeout(60_000),
       })
     } catch (err) {
       throw new WhatsappError(`WAHA is not reachable at ${env.WAHA_URL}: ${(err as Error).message}`)
@@ -35,13 +41,23 @@ export class WahaGateway extends WhatsappGateway {
       chatId,
       text,
     })
-    const id =
-      typeof data.id === 'string'
-        ? data.id
-        : typeof (data.id as { _serialized?: string } | undefined)?._serialized === 'string'
-          ? (data.id as { _serialized: string })._serialized
-          : null
-    return { id }
+    return { id: messageId(data.id) }
+  }
+
+  async sendMedia(
+    chatId: string,
+    media: { kind: 'image' | 'audio' | 'video' | 'file'; mimetype: string; filename: string; data: Buffer },
+    caption: string,
+  ): Promise<{ id: string | null }> {
+    const endpoint =
+      media.kind === 'image' ? '/api/sendImage' : media.kind === 'video' ? '/api/sendVideo' : '/api/sendFile'
+    const data = await this.call<{ id?: unknown }>('POST', endpoint, {
+      session: env.WAHA_SESSION,
+      chatId,
+      file: { mimetype: media.mimetype, filename: media.filename, data: media.data.toString('base64') },
+      ...(caption ? { caption } : {}),
+    })
+    return { id: messageId(data.id) }
   }
 
   async sendSeen(chatId: string): Promise<void> {

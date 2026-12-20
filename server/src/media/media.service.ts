@@ -43,6 +43,12 @@ export class MediaService {
     return path.resolve(env.DATA_DIR, 'media', companyId, messageId)
   }
 
+  async save(companyId: Id, messageId: Id, data: Buffer): Promise<void> {
+    const file = this.pathFor(companyId, messageId)
+    await mkdir(path.dirname(file), { recursive: true })
+    await writeFile(file, data)
+  }
+
   /**
    * Downloads a file that WAHA has saved and keeps a copy next to the database.
    * WAHA announces its own address (localhost), so the host is replaced by WAHA_URL.

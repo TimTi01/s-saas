@@ -1,4 +1,4 @@
-import { ArrowLeft, Bot, ChevronDown, Send, UserRound } from 'lucide-react'
+import { ArrowLeft, Bot, ChevronDown, Paperclip, Send, UserRound } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Link, useParams } from 'react-router'
 import { EmptyState } from '@/components/EmptyState'
@@ -16,6 +16,7 @@ import { displayPhone } from '@/lib/phone'
 import { cn } from '@/lib/utils'
 import {
   markRead,
+  sendManagerAttachment,
   sendManagerMessage,
   setControl,
   setStatus,
@@ -43,7 +44,9 @@ export function ConversationPage() {
   const relatedLeads = leads.filter((l) => l.customerId === customer?.id)
 
   const [draft, setDraft] = useState('')
+  const [uploading, setUploading] = useState(false)
   const scroller = useRef<HTMLDivElement>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     if (conversation?.unread && id) markRead(id)
@@ -79,6 +82,25 @@ export function ConversationPage() {
     } catch (err) {
       setDraft(text)
       reportError(err)
+    }
+  }
+
+  async function attach(file: File | undefined) {
+    if (!file) return
+    if (file.size > 16 * 1024 * 1024) {
+      reportError(new Error('The file is larger than 16 MB.'))
+      return
+    }
+    setUploading(true)
+    try {
+      // What is typed in the box becomes the caption.
+      await sendManagerAttachment(conversation!.id, file, draft.trim())
+      setDraft('')
+    } catch (err) {
+      reportError(err)
+    } finally {
+      setUploading(false)
+      if (fileInput.current) fileInput.current.value = ''
     }
   }
 
@@ -189,6 +211,22 @@ export function ConversationPage() {
       <div className="space-y-2 border-t p-3 sm:px-4">
         {managerInControl ? (
           <div className="flex items-end gap-2">
+            <input
+              ref={fileInput}
+              type="file"
+              hidden
+              onChange={(e) => void attach(e.target.files?.[0])}
+            />
+            <Button
+              variant="outline"
+              size="icon-lg"
+              onClick={() => fileInput.current?.click()}
+              disabled={uploading}
+              aria-label="Attach a file"
+              title="Attach a photo, video or file (max 16 MB). Text in the box becomes the caption."
+            >
+              <Paperclip />
+            </Button>
             <Textarea
               rows={2}
               value={draft}

@@ -73,3 +73,33 @@ export async function sendManagerMessage(id: ID, text: string): Promise<void> {
   await api('POST', `/conversations/${id}/messages`, { text })
   await refresh(true)
 }
+
+/** Sends a photo, video or file (up to 16 MB) with an optional caption. */
+export async function sendManagerAttachment(id: ID, file: File, caption: string): Promise<void> {
+  let res: Response
+  try {
+    res = await fetch(`/api/conversations/${id}/attachments`, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': file.type || 'application/octet-stream',
+        'X-Filename': encodeURIComponent(file.name),
+        'X-Caption': encodeURIComponent(caption),
+      },
+      body: file,
+    })
+  } catch {
+    throw new ApiError('Cannot reach the server. Check your connection.', 0, null)
+  }
+  if (!res.ok) {
+    let message = res.status === 413 ? 'The file is larger than 16 MB.' : `Could not send the file (${res.status}).`
+    try {
+      const data = (await res.json()) as { message?: unknown }
+      if (typeof data.message === 'string') message = data.message
+    } catch {
+      // keep the default message
+    }
+    throw new ApiError(message, res.status, null)
+  }
+  await refresh(true)
+}

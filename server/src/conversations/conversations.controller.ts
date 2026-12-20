@@ -1,4 +1,5 @@
-import { Body, Controller, HttpCode, Param, Post, Put } from '@nestjs/common'
+import { BadRequestException, Body, Controller, Headers, HttpCode, Param, Post, Put, Req } from '@nestjs/common'
+import type { Request } from 'express'
 import { z } from 'zod'
 import { CurrentUser } from '../auth/auth.types.js'
 import { CONVERSATION_STATUSES, type SessionUser } from '../common/types.js'
@@ -35,6 +36,35 @@ export class ConversationsController {
     @Body(new ZodPipe(messageSchema)) body: z.infer<typeof messageSchema>,
   ) {
     await this.conversations.sendManagerMessage(user, id, body.text)
+    return { ok: true }
+  }
+
+  /** Raw file bytes in the body; the name and the caption travel in headers (URL-encoded). */
+  @Post(':id/attachments')
+  @HttpCode(200)
+  async attach(
+    @CurrentUser() user: SessionUser,
+    @Param('id') id: string,
+    @Req() req: Request,
+    @Headers('content-type') contentType: string | undefined,
+    @Headers('x-filename') filename: string | undefined,
+    @Headers('x-caption') caption: string | undefined,
+  ) {
+    if (!Buffer.isBuffer(req.body)) throw new BadRequestException('No file received.')
+    const decode = (v: string | undefined) => {
+      try {
+        return decodeURIComponent(v ?? '')
+      } catch {
+        return ''
+      }
+    }
+    const name = decode(filename).replace(/[\\/\0]/g, '_').slice(0, 150) || 'file'
+    await this.conversations.sendManagerAttachment(user, id, {
+      data: req.body,
+      mimetype: contentType ?? 'application/octet-stream',
+      filename: name,
+      caption: decode(caption).slice(0, 1000),
+    })
     return { ok: true }
   }
 

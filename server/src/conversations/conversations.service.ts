@@ -20,7 +20,11 @@ import type {
 import { newId, validatePhone } from '../common/util.js'
 import { CustomersService } from '../customers/customers.service.js'
 import { DataStore } from '../store/data-store.js'
+import { MEDIA_LABEL, MAX_MEDIA_BYTES, MediaService, mediaKindOf } from '../media/media.service.js'
 import { WhatsappError, WhatsappGateway } from '../whatsapp/whatsapp.gateway.js'
+
+/** Programs and scripts: refused so the app cannot be used to spread malware. */
+const BLOCKED_EXTENSIONS = /\.(exe|msi|bat|cmd|com|scr|js|jse|vbs|vbe|ps1|jar|apk|dll|lnk|sh)$/i
 
 @Injectable()
 export class ConversationsService {
@@ -30,6 +34,7 @@ export class ConversationsService {
     private readonly store: DataStore,
     private readonly customers: CustomersService,
     private readonly whatsapp: WhatsappGateway,
+    private readonly media: MediaService,
   ) {}
 
   /** Loads a conversation of the given company. Other companies' ids look like "not found". */
@@ -171,6 +176,50 @@ export class ConversationsService {
       )
     }
     await this.addMessage(conv, 'manager', body, { externalId })
+    if (conv.status === 'closed') await this.patch(id, { status: 'manager_handling' })
+  }
+
+  /** Sends a photo, video or file written by a manager and keeps a copy. */
+  async sendManagerAttachment(
+    user: SessionUser,
+    id: Id,
+    file: { data: Buffer; mimetype: string; filename: string; caption: string },
+  ): Promise<void> {
+    const conv = await this.getOwn(user.companyId, id)
+    if (conv.controlMode !== 'manager') {
+      throw new BadRequestException('Take over the conversation before writing to the customer.')
+    }
+    if (file.data.length === 0) throw new BadRequestException('The file is empty.')
+    if (file.data.length > MAX_MEDIA_BYTES) throw new BadRequestException('The file is larger than 16 MB.')
+    if (BLOCKED_EXTENSIONS.test(file.filename)) {
+      throw new BadRequestException('This file type cannot be sent. Send it as a .zip if you must.')
+    }
+
+    const mimetype = file.mimetype.split(';')[0].trim().toLowerCase() || 'application/octet-stream'
+    const kind = mediaKindOf(mimetype)
+    const chatId = await this.chatIdFor(conv)
+    let externalId: string | null = null
+    try {
+      externalId = (
+        await this.whatsapp.sendMedia(
+          chatId,
+          { kind, mimetype, filename: file.filename, data: file.data },
+          file.caption,
+        )
+      ).id
+    } catch (err) {
+      this.log.warn(`Attachment not sent: ${(err as Error).message}`)
+      throw new BadRequestException(
+        'The file could not be sent through WhatsApp. Check the connection, or the file may be too large or unsupported.',
+      )
+    }
+    const messageId = newId('m')
+    await this.media.save(conv.companyId, messageId, file.data)
+    await this.addMessage(conv, 'manager', file.caption || MEDIA_LABEL[kind], {
+      externalId,
+      id: messageId,
+      media: { kind, mimetype, filename: file.filename, size: file.data.length },
+    })
     if (conv.status === 'closed') await this.patch(id, { status: 'manager_handling' })
   }
 

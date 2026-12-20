@@ -2,6 +2,7 @@ import 'reflect-metadata'
 import { Logger } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
 import type { NestExpressApplication } from '@nestjs/platform-express'
+import { raw } from 'express'
 import { AppModule } from './app.module.js'
 import { env } from './config/env.js'
 
@@ -18,6 +19,8 @@ app.use((_req: unknown, res: { setHeader(k: string, v: string): void }, next: ()
   res.setHeader('Referrer-Policy', 'no-referrer')
   next()
 })
+// File uploads from managers arrive as raw bytes (see ConversationsController.attach).
+app.use(/^\/api\/conversations\/[^/]+\/attachments$/, raw({ type: () => true, limit: '16mb' }))
 app.enableShutdownHooks()
 
 await app.listen(env.PORT, '0.0.0.0')

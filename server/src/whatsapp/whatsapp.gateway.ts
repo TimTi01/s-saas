@@ -4,6 +4,12 @@
  */
 export abstract class WhatsappGateway {
   abstract sendText(chatId: string, text: string): Promise<{ id: string | null }>
+  /** Sends a photo, video or file. Throws WhatsappError if the provider refuses it. */
+  abstract sendMedia(
+    chatId: string,
+    media: { kind: 'image' | 'audio' | 'video' | 'file'; mimetype: string; filename: string; data: Buffer },
+    caption: string,
+  ): Promise<{ id: string | null }>
   /** Best effort: marks the chat as read. */
   abstract sendSeen(chatId: string): Promise<void>
   abstract startTyping(chatId: string): Promise<void>
