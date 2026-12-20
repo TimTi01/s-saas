@@ -12,6 +12,7 @@ import type {
   ConversationStatus,
   CustomerRow,
   Id,
+  MediaRef,
   MessageRow,
   MessageSender,
   SessionUser,
@@ -98,17 +99,18 @@ export class ConversationsService {
     conv: ConversationRow,
     sender: MessageSender,
     body: string,
-    opts: { externalId?: string | null; at?: number } = {},
+    opts: { externalId?: string | null; at?: number; id?: Id; media?: MediaRef | null } = {},
   ): Promise<MessageRow> {
     const at = opts.at ?? Date.now()
     const msg = await this.store.table('messages').insert({
-      id: newId('m'),
+      id: opts.id ?? newId('m'),
       companyId: conv.companyId,
       conversationId: conv.id,
       sender,
       body,
       createdAt: at,
       externalId: opts.externalId ?? null,
+      ...(opts.media ? { media: opts.media } : {}),
     })
     const fresh = await this.store.table('conversations').get(conv.id)
     if (fresh && at > fresh.lastMessageAt) {

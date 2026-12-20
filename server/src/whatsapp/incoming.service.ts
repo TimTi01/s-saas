@@ -1,11 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common'
 import { z } from 'zod'
 import { AiReplyService, aiShouldAnswer } from '../ai/ai-reply.service.js'
-import type { ConversationRow, CustomerRow, Id } from '../common/types.js'
-import { KeyedMutex } from '../common/util.js'
+import type { ConversationRow, CustomerRow, Id, MediaRef } from '../common/types.js'
+import { KeyedMutex, newId } from '../common/util.js'
 import { env } from '../config/env.js'
 import { ConversationsService } from '../conversations/conversations.service.js'
 import { CustomersService } from '../customers/customers.service.js'
+import { MEDIA_LABEL, MediaService } from '../media/media.service.js'
 import { DataStore } from '../store/data-store.js'
 import { WhatsappGateway } from './whatsapp.gateway.js'
 
@@ -19,6 +20,14 @@ const payloadSchema = z
     source: z.string().optional(),
     body: z.string().nullish(),
     hasMedia: z.boolean().optional(),
+    media: z
+      .object({
+        url: z.string().nullish(),
+        mimetype: z.string().nullish(),
+        filename: z.string().nullish(),
+      })
+      .passthrough()
+      .nullish(),
     isGroupStatus: z.boolean().optional(),
     _data: z
       .object({
@@ -44,7 +53,7 @@ const eventSchema = z
 const PHONE_JID = /@(c\.us|s\.whatsapp\.net)$/
 const IGNORED_JID = /@(g\.us|broadcast|newsletter)$/
 
-const ATTACHMENT_NOTE = '[Attachment: this type of message is not supported yet]'
+const ATTACHMENT_NOTE = '[Attachment could not be loaded]'
 
 @Injectable()
 export class IncomingService {
@@ -57,6 +66,7 @@ export class IncomingService {
     private readonly conversations: ConversationsService,
     private readonly ai: AiReplyService,
     private readonly whatsapp: WhatsappGateway,
+    private readonly media: MediaService,
   ) {}
 
   /** The company that owns the WhatsApp number. */
@@ -100,7 +110,7 @@ export class IncomingService {
     text: string
     p: z.infer<typeof payloadSchema>
   }): Promise<void> {
-    const { jid, fromMe, text, p } = args
+    const { jid, fromMe, p } = args
 
     const dup = await this.store.table('messages').findOne({ externalId: p.id })
     if (dup) return
@@ -111,6 +121,21 @@ export class IncomingService {
         'Cannot tell which company owns the WhatsApp number. Set WHATSAPP_COMPANY in .env (company id or name).',
       )
       return
+    }
+
+    // Photos, voice messages and files: keep a copy and show a label as the text.
+    const messageId = newId('m')
+    let media: MediaRef | null = null
+    let text = args.text
+    if (p.hasMedia && p.media?.url) {
+      media = await this.media.fetchFromWaha(
+        p.media.url,
+        companyId,
+        messageId,
+        p.media.mimetype ?? 'application/octet-stream',
+        p.media.filename ?? null,
+      )
+      if (media) text = (p.body ?? '').trim() || MEDIA_LABEL[media.kind]
     }
 
     const at = p.timestamp ? p.timestamp * 1000 : Date.now()
@@ -144,12 +169,19 @@ export class IncomingService {
       await this.store.table('customers').update(customer.id, { name: pushName })
     }
 
-    if (fromMe) await this.onManagerMessage(conv, text, p.id, at)
-    else await this.onCustomerMessage(conv, text, p.id, at)
+    if (fromMe) await this.onManagerMessage(conv, text, p.id, at, messageId, media)
+    else await this.onCustomerMessage(conv, text, p.id, at, messageId, media)
   }
 
-  private async onCustomerMessage(conv: ConversationRow, text: string, externalId: string, at: number) {
-    await this.conversations.addMessage(conv, 'customer', text, { externalId, at })
+  private async onCustomerMessage(
+    conv: ConversationRow,
+    text: string,
+    externalId: string,
+    at: number,
+    id: Id,
+    media: MediaRef | null,
+  ) {
+    await this.conversations.addMessage(conv, 'customer', text, { externalId, at, id, media })
     // A new message reopens a closed chat.
     const status = conv.status === 'closed' ? (conv.controlMode === 'ai' ? 'ai_working' : 'manager_handling') : conv.status
     const fresh = await this.conversations.patch(conv.id, { unread: true, status })
@@ -163,8 +195,15 @@ export class IncomingService {
   }
 
   /** A person wrote to the customer from the phone: the AI steps aside. */
-  private async onManagerMessage(conv: ConversationRow, text: string, externalId: string, at: number) {
-    await this.conversations.addMessage(conv, 'manager', text, { externalId, at })
+  private async onManagerMessage(
+    conv: ConversationRow,
+    text: string,
+    externalId: string,
+    at: number,
+    id: Id,
+    media: MediaRef | null,
+  ) {
+    await this.conversations.addMessage(conv, 'manager', text, { externalId, at, id, media })
     if (conv.controlMode === 'ai') {
       this.ai.cancel(conv.id)
       await this.conversations.patch(conv.id, { controlMode: 'manager', status: 'manager_handling' })

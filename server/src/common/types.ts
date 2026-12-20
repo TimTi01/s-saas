@@ -71,6 +71,16 @@ export interface ConversationRow {
   externalChatId: string | null
 }
 
+export type MediaKind = 'image' | 'audio' | 'video' | 'file'
+
+/** A file attached to a message. The bytes live in DATA_DIR/media/<company>/<message id>. */
+export interface MediaRef {
+  kind: MediaKind
+  mimetype: string
+  filename: string | null
+  size: number
+}
+
 export interface MessageRow {
   id: Id
   companyId: Id
@@ -80,6 +90,7 @@ export interface MessageRow {
   createdAt: number
   /** WhatsApp message id, used to ignore duplicate webhook deliveries. */
   externalId: string | null
+  media?: MediaRef | null
 }
 
 export interface LeadRow {

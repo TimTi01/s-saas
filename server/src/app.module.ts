@@ -6,6 +6,7 @@ import { AuthModule } from './auth/auth.module.js'
 import { ConversationsModule } from './conversations/conversations.module.js'
 import { CustomersModule } from './customers/customers.module.js'
 import { LeadsModule } from './leads/leads.module.js'
+import { MediaModule } from './media/media.module.js'
 import { SettingsModule } from './settings/settings.module.js'
 import { SnapshotModule } from './snapshot/snapshot.module.js'
 import { StoreModule } from './store/store.module.js'
@@ -21,6 +22,7 @@ import { WebhookModule } from './whatsapp/webhook.module.js'
     CustomersModule,
     ConversationsModule,
     LeadsModule,
+    MediaModule,
     AiModule,
     WebhookModule,
     SettingsModule,

@@ -238,9 +238,34 @@ function MessageBubble({ message }: { message: Message }) {
             message.sender === 'manager' && 'rounded-tr-sm bg-primary text-primary-foreground',
           )}
         >
-          {message.body}
+          {message.media && <MediaView message={message} />}
+          {(!message.media || !/^\[[^\]]+\]$/.test(message.body)) && message.body}
         </div>
       </div>
     </div>
+  )
+}
+
+function MediaView({ message }: { message: Message }) {
+  const media = message.media
+  if (!media) return null
+  const src = `/api/media/${message.id}`
+  if (media.kind === 'image') {
+    return (
+      <a href={src} target="_blank" rel="noreferrer" className="mb-1 block">
+        <img src={src} alt="Photo from the customer" loading="lazy" className="max-h-72 rounded-lg" />
+      </a>
+    )
+  }
+  if (media.kind === 'audio') {
+    return <audio controls preload="none" src={src} className="mb-1 h-10 max-w-full" />
+  }
+  if (media.kind === 'video') {
+    return <video controls preload="metadata" src={src} className="mb-1 max-h-72 rounded-lg" />
+  }
+  return (
+    <a href={src} className="mb-1 flex items-center gap-1 underline" download={media.filename ?? true}>
+      {media.filename ?? 'Download file'}
+    </a>
   )
 }

@@ -50,6 +50,13 @@ export interface Conversation {
 
 export type MessageSender = 'customer' | 'ai' | 'manager' | 'system'
 
+export interface MessageMedia {
+  kind: 'image' | 'audio' | 'video' | 'file'
+  mimetype: string
+  filename: string | null
+  size: number
+}
+
 export interface Message {
   id: ID
   companyId: ID
@@ -57,6 +64,7 @@ export interface Message {
   sender: MessageSender
   body: string
   createdAt: number
+  media?: MessageMedia | null
 }
 
 export type StageId =
