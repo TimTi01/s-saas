@@ -15,7 +15,7 @@ export function SystemBanner() {
       warnings.push('The WhatsApp service (WAHA) cannot be reached. Messages cannot be sent or received.')
     } else if (wa.status !== 'WORKING') {
       warnings.push(
-        `WhatsApp is not connected (status: ${wa.status ?? 'unknown'}). Open the WAHA dashboard and scan the QR code.`,
+        'WhatsApp is not connected, so messages cannot be sent or received. Open Settings → WhatsApp and scan the QR code.',
       )
     }
     if (!system.ai.enabled) {

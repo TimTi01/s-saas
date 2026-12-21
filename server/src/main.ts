@@ -28,7 +28,7 @@ await app.listen(env.PORT, '0.0.0.0')
 const log = new Logger('Bootstrap')
 log.log(`API listening on port ${env.PORT}`)
 log.log(`AI replies: ${env.DEEPSEEK_API_KEY ? `on (${env.DEEPSEEK_MODEL})` : 'OFF (no DEEPSEEK_API_KEY)'}`)
-log.log(`WhatsApp: WAHA at ${env.WAHA_URL}, session "${env.WAHA_SESSION}"`)
+log.log(`WhatsApp: WAHA at ${env.WAHA_URL} (one session per company)`)
 if (!env.WAHA_WEBHOOK_HMAC_KEY) {
   log.warn('WAHA_WEBHOOK_HMAC_KEY is not set: incoming WhatsApp messages will be refused.')
 }

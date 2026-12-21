@@ -10,6 +10,7 @@ import { Textarea } from '@/components/ui/textarea'
 import type { CompanySettings } from '@/data/types'
 import { useRequiredTenant } from '@/hooks/useTenant'
 import { reportError } from '@/lib/errors'
+import { WhatsappCard } from './WhatsappCard'
 import { saveSettings } from '@/services/settings.service'
 
 type TextKey = Exclude<keyof CompanySettings, 'faq'>
@@ -74,6 +75,8 @@ export function SettingsPage() {
         title="Settings"
         description="This information is what the AI assistant uses to answer your customers. The more precise it is, the better the answers."
       />
+
+      <WhatsappCard />
 
       <Section title="Company information" description="Who you are and how customers can reach you.">
         {text('companyName', 'Company name', 'The name the assistant uses when introducing the company.')}

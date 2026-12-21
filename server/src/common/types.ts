@@ -33,6 +33,8 @@ export const CONVERSATION_STATUSES: ConversationStatus[] = [
 export interface Company {
   id: Id
   name: string
+  /** Name of this company's WhatsApp session in WAHA. Set when the company connects a number. */
+  whatsappSession?: string
 }
 
 export interface UserRow {

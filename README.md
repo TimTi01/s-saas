@@ -21,7 +21,7 @@ Requirements: Docker Desktop.
 
 1. Copy `.env.example` to `.env` and fill in every value. The file holds secrets: never commit or share it. The DeepSeek key goes only here.
 2. Start: `docker compose up -d --build`
-3. Open <http://localhost:8080>. WAHA dashboard: <http://localhost:3000/dashboard> (scan the QR code with the spare number, session name `default`).
+3. Open <http://localhost:8080>. Link the WhatsApp number in the app: **Settings → WhatsApp → Connect**, then scan the QR code with the spare number (WhatsApp → Linked devices). Every company links its own number; **Disconnect** unlinks it so another account can be used. (The WAHA dashboard at <http://localhost:3000/dashboard> still works for debugging.)
 
 If you already run a standalone WAHA (for example in `C:\waha`), stop it first (port 3000) and copy its `sessions` folder to `waha/sessions` to keep the linked account.
 

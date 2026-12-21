@@ -3,11 +3,11 @@ import { z } from 'zod'
 import { AiReplyService, aiShouldAnswer } from '../ai/ai-reply.service.js'
 import type { ConversationRow, CustomerRow, Id, MediaRef } from '../common/types.js'
 import { KeyedMutex, newId } from '../common/util.js'
-import { env } from '../config/env.js'
 import { ConversationsService } from '../conversations/conversations.service.js'
 import { CustomersService } from '../customers/customers.service.js'
 import { MEDIA_LABEL, MediaService } from '../media/media.service.js'
 import { DataStore } from '../store/data-store.js'
+import { WhatsappSessions } from './whatsapp-sessions.service.js'
 import { WhatsappGateway } from './whatsapp.gateway.js'
 
 const payloadSchema = z
@@ -67,28 +67,21 @@ export class IncomingService {
     private readonly ai: AiReplyService,
     private readonly whatsapp: WhatsappGateway,
     private readonly media: MediaService,
+    private readonly sessions: WhatsappSessions,
   ) {}
-
-  /** The company that owns the WhatsApp number. */
-  private async companyId(): Promise<Id | null> {
-    const companies = await this.store.table('companies').list()
-    if (env.WHATSAPP_COMPANY) {
-      const wanted = env.WHATSAPP_COMPANY.toLowerCase()
-      return (
-        companies.find((c) => c.id === env.WHATSAPP_COMPANY || c.name.toLowerCase() === wanted)?.id ??
-        null
-      )
-    }
-    return companies.length === 1 ? companies[0].id : null
-  }
 
   async handleWahaEvent(body: unknown): Promise<void> {
     const parsed = eventSchema.safeParse(body)
     if (!parsed.success) return
     const evt = parsed.data
     if (evt.event !== 'message.any' && evt.event !== 'message') return
-    if (evt.session !== env.WAHA_SESSION || !evt.payload) return
+    if (!evt.payload) return
     const p = evt.payload
+    const companyId = await this.sessions.companyOf(evt.session)
+    if (!companyId) {
+      this.log.warn(`Message for WhatsApp session "${evt.session}", which belongs to no company. Ignored.`)
+      return
+    }
 
     const fromMe = p.fromMe === true
     // Messages we sent ourselves through the API are already stored.
@@ -101,27 +94,21 @@ export class IncomingService {
     const text = (p.body ?? '').trim() || (p.hasMedia ? ATTACHMENT_NOTE : '')
     if (!text) return // reactions, system notices, empty events
 
-    await this.mutex.run(jid, () => this.process({ jid, fromMe, text, p }))
+    await this.mutex.run(jid, () => this.process({ companyId, session: evt.session, jid, fromMe, text, p }))
   }
 
   private async process(args: {
+    companyId: Id
+    session: string
     jid: string
     fromMe: boolean
     text: string
     p: z.infer<typeof payloadSchema>
   }): Promise<void> {
-    const { jid, fromMe, p } = args
+    const { companyId, session, jid, fromMe, p } = args
 
     const dup = await this.store.table('messages').findOne({ externalId: p.id })
     if (dup) return
-
-    const companyId = await this.companyId()
-    if (!companyId) {
-      this.log.error(
-        'Cannot tell which company owns the WhatsApp number. Set WHATSAPP_COMPANY in .env (company id or name).',
-      )
-      return
-    }
 
     // Photos, voice messages and files: keep a copy and show a label as the text.
     const messageId = newId('m')
@@ -146,7 +133,7 @@ export class IncomingService {
     if (conv) {
       customer = await this.store.table('customers').get(conv.customerId)
     } else {
-      const phone = await this.phoneFor(jid, p._data?.key?.remoteJidAlt)
+      const phone = await this.phoneFor(session, jid, p._data?.key?.remoteJidAlt)
       const up = await this.customers.upsertByPhone(companyId, phone, pushName ?? null)
       customer = up.customer
       conv = await this.store.table('conversations').findOne({
@@ -216,11 +203,11 @@ export class IncomingService {
   }
 
   /** WhatsApp now identifies people by @lid. The real number comes with the event or from WAHA. */
-  private async phoneFor(jid: string, alt: string | undefined): Promise<string> {
+  private async phoneFor(session: string, jid: string, alt: string | undefined): Promise<string> {
     if (PHONE_JID.test(jid)) return jid.replace(/@.*$/, '')
     if (alt && PHONE_JID.test(alt)) return alt.replace(/@.*$/, '')
     if (jid.endsWith('@lid')) {
-      const pn = await this.whatsapp.lidToPhone(jid)
+      const pn = await this.whatsapp.lidToPhone(session, jid)
       if (pn) return pn
     }
     // Number unknown: keep the WhatsApp id so the chat still works.

@@ -20,6 +20,8 @@ services:
       WAHA_PRINT_QR: "False"
       # Start the session on boot and keep it running after restarts.
       WHATSAPP_START_SESSION: default
+      # Sessions of other companies (created from Settings) also start again after a restart.
+      WHATSAPP_RESTART_ALL_SESSIONS: "True"
       # Every WhatsApp message is sent to the backend inside the Docker network.
       WHATSAPP_HOOK_URL: http://api:4000/api/webhooks/waha
       WHATSAPP_HOOK_EVENTS: message.any

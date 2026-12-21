@@ -5,6 +5,7 @@ import { env } from '../config/env.js'
 import { ConversationsService } from '../conversations/conversations.service.js'
 import { LeadsService } from '../leads/leads.service.js'
 import { DataStore } from '../store/data-store.js'
+import { WhatsappSessions } from '../whatsapp/whatsapp-sessions.service.js'
 import { WhatsappGateway } from '../whatsapp/whatsapp.gateway.js'
 import { AiError, DeepseekClient } from './deepseek.client.js'
 import { buildHistory, buildSystemPrompt, parseAiAnswer } from './prompt.js'
@@ -26,6 +27,7 @@ export class AiReplyService {
     private readonly conversations: ConversationsService,
     private readonly leads: LeadsService,
     private readonly whatsapp: WhatsappGateway,
+    private readonly sessions: WhatsappSessions,
   ) {}
 
   /**
@@ -58,6 +60,11 @@ export class AiReplyService {
     let conv = await this.store.table('conversations').get(id)
     if (!conv || !aiShouldAnswer(conv) || !conv.externalChatId) return
     const chatId = conv.externalChatId
+    const session = await this.sessions.sessionOf(conv.companyId)
+    if (!session) {
+      await this.handOver(conv, 'WhatsApp is not connected, so the AI cannot reply. A manager should check the connection in Settings.')
+      return
+    }
 
     if (!this.deepseek.enabled) {
       await this.handOver(conv, 'The AI is not configured (no DeepSeek key). A manager should reply.')
@@ -83,8 +90,8 @@ export class AiReplyService {
       return
     }
 
-    await this.whatsapp.sendSeen(chatId)
-    await this.whatsapp.startTyping(chatId)
+    await this.whatsapp.sendSeen(session, chatId)
+    await this.whatsapp.startTyping(session, chatId)
 
     let answer
     try {
@@ -103,7 +110,7 @@ export class AiReplyService {
       answer = parseAiAnswer(raw)
       if (!answer || !answer.reply.trim()) throw new AiError('The model returned an unusable answer.', false)
     } catch (err) {
-      await this.whatsapp.stopTyping(chatId)
+      await this.whatsapp.stopTyping(session, chatId)
       const reason = err instanceof AiError ? err.message : (err as Error).message
       this.log.warn(`AI unavailable for ${id}: ${reason}`)
       conv = (await this.store.table('conversations').get(id)) ?? conv
@@ -114,7 +121,7 @@ export class AiReplyService {
     // A manager may have taken over while the model was thinking.
     conv = (await this.store.table('conversations').get(id)) ?? conv
     if (!aiShouldAnswer(conv)) {
-      await this.whatsapp.stopTyping(chatId)
+      await this.whatsapp.stopTyping(session, chatId)
       return
     }
 
@@ -124,13 +131,13 @@ export class AiReplyService {
 
     let externalId: string | null = null
     try {
-      externalId = (await this.whatsapp.sendText(chatId, text)).id
+      externalId = (await this.whatsapp.sendText(session, chatId, text)).id
     } catch (err) {
-      await this.whatsapp.stopTyping(chatId)
+      await this.whatsapp.stopTyping(session, chatId)
       await this.handOver(conv, `The AI reply could not be sent through WhatsApp: ${(err as Error).message}`)
       return
     }
-    await this.whatsapp.stopTyping(chatId)
+    await this.whatsapp.stopTyping(session, chatId)
 
     await this.conversations.addMessage(conv, 'ai', text, { externalId })
     await this.conversations.patch(id, {

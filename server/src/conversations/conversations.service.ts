@@ -21,6 +21,7 @@ import { newId, validatePhone } from '../common/util.js'
 import { CustomersService } from '../customers/customers.service.js'
 import { DataStore } from '../store/data-store.js'
 import { MEDIA_LABEL, MAX_MEDIA_BYTES, MediaService, mediaKindOf } from '../media/media.service.js'
+import { WhatsappSessions } from '../whatsapp/whatsapp-sessions.service.js'
 import { WhatsappError, WhatsappGateway } from '../whatsapp/whatsapp.gateway.js'
 
 /** Programs and scripts: refused so the app cannot be used to spread malware. */
@@ -35,6 +36,7 @@ export class ConversationsService {
     private readonly customers: CustomersService,
     private readonly whatsapp: WhatsappGateway,
     private readonly media: MediaService,
+    private readonly sessions: WhatsappSessions,
   ) {}
 
   /** Loads a conversation of the given company. Other companies' ids look like "not found". */
@@ -163,10 +165,11 @@ export class ConversationsService {
     const body = text.trim()
     if (!body) throw new BadRequestException('Write a message first.')
 
+    const session = await this.sessions.require(conv.companyId)
     const chatId = await this.chatIdFor(conv)
     let externalId: string | null = null
     try {
-      externalId = (await this.whatsapp.sendText(chatId, body)).id
+      externalId = (await this.whatsapp.sendText(session, chatId, body)).id
     } catch (err) {
       this.log.warn(`Manager message not sent: ${(err as Error).message}`)
       throw new BadRequestException(
@@ -197,11 +200,13 @@ export class ConversationsService {
 
     const mimetype = file.mimetype.split(';')[0].trim().toLowerCase() || 'application/octet-stream'
     const kind = mediaKindOf(mimetype)
+    const session = await this.sessions.require(conv.companyId)
     const chatId = await this.chatIdFor(conv)
     let externalId: string | null = null
     try {
       externalId = (
         await this.whatsapp.sendMedia(
+          session,
           chatId,
           { kind, mimetype, filename: file.filename, data: file.data },
           file.caption,
@@ -228,9 +233,10 @@ export class ConversationsService {
     if (conv.externalChatId) return conv.externalChatId
     const customer = await this.store.table('customers').get(conv.customerId)
     if (!customer) throw new NotFoundException('Customer not found.')
+    const session = await this.sessions.require(conv.companyId)
     let chatId: string | null
     try {
-      chatId = await this.whatsapp.resolveChatId(customer.phone)
+      chatId = await this.whatsapp.resolveChatId(session, customer.phone)
     } catch (err) {
       this.log.warn(`Could not look up ${customer.phoneKey}: ${(err as Error).message}`)
       throw new BadRequestException(

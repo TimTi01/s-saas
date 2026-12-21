@@ -7,7 +7,7 @@ A walk-through of the whole flow, from creating a lead to the AI replying on Wha
 ## 0. Preparation
 
 1. Run `docker compose ps`. `waha`, `api` and `web` must all be `running`.
-2. Open the WAHA dashboard (http://localhost:3000/dashboard). Session `default` must be **WORKING**. If not, scan the QR code with the spare number.
+2. Open **Settings → WhatsApp**. The badge must say **Connected** with your number. If not, press **Connect WhatsApp** and scan the QR code with the spare number (WhatsApp → Linked devices → Link a device).
 3. Log in at http://localhost:8080. **No warning banners should be shown.** If one is, it tells you what is missing:
    - "WAHA cannot be reached": WAHA is down or `WAHA_API_KEY` is wrong.
    - "AI replies are off": `DEEPSEEK_API_KEY` is empty.
