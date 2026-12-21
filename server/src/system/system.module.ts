@@ -1,7 +1,7 @@
 import { Controller, Get, Module } from '@nestjs/common'
 import { AiModule } from '../ai/ai.module.js'
 import { DeepseekClient } from '../ai/deepseek.client.js'
-import { CurrentUser, Public } from '../auth/auth.types.js'
+import { AllowAdmin, CurrentUser, Public } from '../auth/auth.types.js'
 import type { SessionUser } from '../common/types.js'
 import { env } from '../config/env.js'
 import { WhatsappGatewayModule } from '../whatsapp/whatsapp-gateway.module.js'
@@ -23,6 +23,7 @@ class SystemController {
   }
 
   /** Lets the UI warn when WhatsApp is disconnected or the AI is not configured. */
+  @AllowAdmin()
   @Get('system/status')
   async status(@CurrentUser() user: SessionUser) {
     const session = await this.sessions.sessionOf(user.companyId)

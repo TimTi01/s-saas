@@ -24,8 +24,11 @@ export interface SeriesPoint {
   sales: number
 }
 
+/** The part of a company's data the analytics are computed from. */
+export type AnalyticsData = Pick<TenantData, 'conversations' | 'leads' | 'leadEvents'>
+
 /** Timestamp at which a lead entered "Sale", or null if it is not a sale. */
-function saleTimestamps(t: TenantData): number[] {
+function saleTimestamps(t: AnalyticsData): number[] {
   const result: number[] = []
   for (const lead of t.leads) {
     if (lead.stage !== 'sale' || lead.lost) continue
@@ -37,7 +40,7 @@ function saleTimestamps(t: TenantData): number[] {
   return result
 }
 
-export function computeKpis(t: TenantData, now = Date.now()): Kpis {
+export function computeKpis(t: AnalyticsData, now = Date.now()): Kpis {
   const today = dayKey(now)
   const open = new Set(
     t.leads.filter((l) => !l.lost && l.stage !== 'sale').map((l) => l.customerId),
@@ -51,7 +54,7 @@ export function computeKpis(t: TenantData, now = Date.now()): Kpis {
   }
 }
 
-export function computeSeries(t: TenantData, fromKey: string, toKey: string): SeriesPoint[] {
+export function computeSeries(t: AnalyticsData, fromKey: string, toKey: string): SeriesPoint[] {
   const points = new Map<string, SeriesPoint>()
   for (let key = fromKey; key <= toKey; key = addDaysToKey(key, 1)) {
     points.set(key, { date: key, label: formatDayLabel(key), conversations: 0, leads: 0, sales: 0 })

@@ -1,5 +1,5 @@
 import { Controller, Get, Module, Query } from '@nestjs/common'
-import { CurrentUser } from '../auth/auth.types.js'
+import { AllowAdmin, CurrentUser } from '../auth/auth.types.js'
 import { emptySettings, type SessionUser } from '../common/types.js'
 import { DataStore } from '../store/data-store.js'
 
@@ -12,6 +12,7 @@ import { DataStore } from '../store/data-store.js'
 class SnapshotController {
   constructor(private readonly store: DataStore) {}
 
+  @AllowAdmin()
   @Get()
   async get(@CurrentUser() user: SessionUser, @Query('rev') rev?: string) {
     const revision = this.store.revision

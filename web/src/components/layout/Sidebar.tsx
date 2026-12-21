@@ -75,22 +75,21 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         </div>
         <div className="min-w-0 leading-tight">
           <p className="truncate text-sm font-semibold">{APP_NAME}</p>
-          <p className="truncate text-xs text-muted-foreground">{settings.companyName || company.name}</p>
+          <p className="truncate text-xs text-muted-foreground">
+            {user.role === 'admin' ? 'Administration' : settings.companyName || company.name}
+          </p>
         </div>
-        <div className="ml-auto hidden md:block">
-          <NotificationBell onNavigate={onNavigate} />
-        </div>
+        {user.role !== 'admin' && (
+          <div className="ml-auto hidden md:block">
+            <NotificationBell onNavigate={onNavigate} />
+          </div>
+        )}
       </div>
 
       <nav className="flex flex-1 flex-col gap-1" aria-label="Main">
-        {user.role === 'admin' && (
-          <>
-            <p className="px-2.5 pt-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Administration</p>
-            {ADMIN_NAV.map((item) => navLink(item.to, item.label, item.icon, item.end))}
-            <p className="px-2.5 pt-3 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">My company</p>
-          </>
-        )}
-        {NAV.map(({ to, label, icon }) => navLink(to, label, icon, false))}
+        {user.role === 'admin'
+          ? ADMIN_NAV.map((item) => navLink(item.to, item.label, item.icon, item.end))
+          : NAV.map(({ to, label, icon }) => navLink(to, label, icon, false))}
       </nav>
 
       <div className="flex flex-col gap-2 border-t pt-3">

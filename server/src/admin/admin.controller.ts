@@ -79,6 +79,11 @@ export class AdminController {
     return this.admin.conversation(user, id, conversationId)
   }
 
+  @Get('companies/:id/analytics')
+  analytics(@CurrentUser() user: SessionUser, @Param('id') id: string) {
+    return this.admin.analytics(user, id)
+  }
+
   @Get('follow-up')
   followUp() {
     return this.admin.followUp()

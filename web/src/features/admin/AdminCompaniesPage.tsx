@@ -10,7 +10,6 @@ import { useApi } from './useApi'
 export interface CompanySummary {
   id: string
   name: string
-  isService: boolean
   users: number
   customers: number
   conversations: number
@@ -59,11 +58,6 @@ export function AdminCompaniesPage() {
                       <Link to={`/admin/companies/${c.id}`} className="hover:underline">
                         {c.name}
                       </Link>
-                      {c.isService && (
-                        <Badge variant="secondary" className="ml-2">
-                          service account
-                        </Badge>
-                      )}
                     </TableCell>
                     <TableCell className="text-right">{c.users}</TableCell>
                     <TableCell className="text-right">{c.customers}</TableCell>

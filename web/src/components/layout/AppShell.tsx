@@ -1,6 +1,7 @@
 import { Menu } from 'lucide-react'
 import { useState } from 'react'
 import { Outlet } from 'react-router'
+import { useStore } from '@/data/store'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { APP_NAME } from '@/config'
@@ -10,6 +11,7 @@ import { SystemBanner } from './SystemBanner'
 
 export function AppShell() {
   const [menuOpen, setMenuOpen] = useState(false)
+  const isAdmin = useStore().snapshot?.user.role === 'admin'
 
   return (
     <div className="min-h-svh bg-background">
@@ -22,9 +24,11 @@ export function AppShell() {
           <Menu />
         </Button>
         <span className="text-sm font-semibold">{APP_NAME}</span>
-        <div className="ml-auto">
-          <NotificationBell />
-        </div>
+        {!isAdmin && (
+          <div className="ml-auto">
+            <NotificationBell />
+          </div>
+        )}
       </header>
 
       <Sheet open={menuOpen} onOpenChange={setMenuOpen}>

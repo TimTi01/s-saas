@@ -7,7 +7,7 @@ import {
 } from '@nestjs/common'
 import { Reflector } from '@nestjs/core'
 import { AuthService } from './auth.service.js'
-import { type AuthedRequest, IS_ADMIN, IS_PUBLIC, parseCookies, SESSION_COOKIE } from './auth.types.js'
+import { type AuthedRequest, ALLOW_ADMIN, IS_ADMIN, IS_PUBLIC, parseCookies, SESSION_COOKIE } from './auth.types.js'
 
 /** Applied to every route. Routes marked @Public() are skipped. */
 @Injectable()
@@ -34,6 +34,12 @@ export class AuthGuard implements CanActivate {
       context.getClass(),
     ])
     if (adminOnly && user.role !== 'admin') throw new ForbiddenException('Administrators only.')
+    // An administrator has no company of their own: outside the admin area they may only use the
+    // few calls the app itself needs (who am I, the page data, files, service status).
+    if (user.role === 'admin' && !adminOnly) {
+      const allowed = this.reflector.getAllAndOverride<boolean>(ALLOW_ADMIN, [context.getHandler(), context.getClass()])
+      if (!allowed) throw new ForbiddenException('Administrators work in the admin area.')
+    }
     return true
   }
 }

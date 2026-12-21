@@ -19,7 +19,7 @@ import { COMPANY_TIMEZONE } from '@/config'
 import { useRequiredTenant } from '@/hooks/useTenant'
 import { addDaysToKey, dayKey } from '@/lib/format'
 import { cn } from '@/lib/utils'
-import { computeKpis, computeSeries } from '@/services/analytics.service'
+import { computeKpis, computeSeries, type AnalyticsData } from '@/services/analytics.service'
 
 type Preset = '1' | '7' | '30' | '90' | 'custom'
 
@@ -32,8 +32,22 @@ const PRESETS: { id: Exclude<Preset, 'custom'>; label: string }[] = [
 
 const MAX_RANGE_DAYS = 366
 
+/** The client's own Analytics page. */
 export function AnalyticsPage() {
   const tenant = useRequiredTenant()
+  return <AnalyticsView tenant={tenant} />
+}
+
+/** The analytics of one company. Shown to the client, and to administrators inside a client's card. */
+export function AnalyticsView({
+  tenant,
+  title = 'Analytics',
+  description = `Calculated from your current data. Days follow ${COMPANY_TIMEZONE} time.`,
+}: {
+  tenant: AnalyticsData
+  title?: string | null
+  description?: string
+}) {
   const today = dayKey(Date.now())
   const [preset, setPreset] = useState<Preset>('30')
   const [from, setFrom] = useState(addDaysToKey(today, -29))
@@ -70,10 +84,11 @@ export function AnalyticsPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="Analytics"
-        description={`Calculated from your current data. Days follow ${COMPANY_TIMEZONE} time.`}
-      />
+      {title ? (
+        <PageHeader title={title} description={description} />
+      ) : (
+        <p className="text-sm text-muted-foreground">{description}</p>
+      )}
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi

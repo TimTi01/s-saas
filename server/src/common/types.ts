@@ -35,6 +35,8 @@ export interface Company {
   name: string
   /** Name of this company's WhatsApp session in WAHA. Set when the company connects a number. */
   whatsappSession?: string
+  /** An internal placeholder for administrator accounts. Never listed as a client, never has data. */
+  service?: boolean
 }
 
 export type UserRole = 'admin' | 'member'
@@ -265,7 +267,7 @@ export interface AuditRow {
   at: number
   adminId: Id
   adminName: string
-  action: 'view_chats' | 'view_conversation' | 'edit_company_info' | 'create_invite' | 'revoke_invite' | 'edit_config'
+  action: 'view_chats' | 'view_conversation' | 'view_analytics' | 'edit_company_info' | 'create_invite' | 'revoke_invite' | 'edit_config'
   companyId: Id | null
   companyName: string | null
   targetId: Id | null

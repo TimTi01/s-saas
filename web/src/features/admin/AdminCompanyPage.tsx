@@ -13,10 +13,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import type { Message } from '@/data/types'
+import { AnalyticsView } from '@/features/analytics/AnalyticsPage'
 import { MessageBubble } from '@/features/conversations/ConversationPage'
 import { reportError } from '@/lib/errors'
 import { dayKey, formatDate, formatListDate } from '@/lib/format'
 import { displayPhone } from '@/lib/phone'
+import type { AnalyticsData } from '@/services/analytics.service'
 import { formatTokens } from './AdminCompaniesPage'
 import { useApi } from './useApi'
 
@@ -80,11 +82,15 @@ export function AdminCompanyPage() {
         <Tabs defaultValue="overview">
           <TabsList>
             <TabsTrigger value="overview">Overview</TabsTrigger>
+            <TabsTrigger value="analytics">Analytics</TabsTrigger>
             <TabsTrigger value="chats">Chats</TabsTrigger>
             <TabsTrigger value="info">Company information</TabsTrigger>
           </TabsList>
           <TabsContent value="overview">
             <Overview data={data} />
+          </TabsContent>
+          <TabsContent value="analytics">
+            <Analytics companyId={id} />
           </TabsContent>
           <TabsContent value="chats">
             <Chats companyId={id} />
@@ -166,6 +172,24 @@ function Overview({ data }: { data: CompanyDetail }) {
           </Table>
         </CardContent>
       </Card>
+    </div>
+  )
+}
+
+/** The same Analytics the client sees in their own cabinet. */
+function Analytics({ companyId }: { companyId: string }) {
+  const { data, error, loading } = useApi<AnalyticsData>(`/admin/companies/${companyId}/analytics`)
+  return (
+    <div>
+      {loading && !data && <Loader2 className="size-5 animate-spin text-muted-foreground" aria-label="Loading" />}
+      {error && <p className="text-sm text-destructive">{error}</p>}
+      {data && (
+        <AnalyticsView
+          tenant={data}
+          title={null}
+          description="The same numbers the client sees on their Analytics page. Days follow the company time zone."
+        />
+      )}
     </div>
   )
 }

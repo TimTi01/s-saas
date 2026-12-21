@@ -16,7 +16,8 @@ export class WhatsappSessions implements OnModuleInit {
 
   /** The company that owned the single shared number before every company got its own. */
   private async legacyOwner(): Promise<Company | null> {
-    const companies = await this.store.table('companies').list()
+    // Placeholder companies of administrators never own a WhatsApp number.
+    const companies = (await this.store.table('companies').list()).filter((c) => !c.service)
     if (env.WHATSAPP_COMPANY) {
       const wanted = env.WHATSAPP_COMPANY.toLowerCase()
       return (

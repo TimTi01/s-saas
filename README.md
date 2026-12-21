@@ -39,15 +39,15 @@ Passwords are stored hashed only.
 
 ### Create a service administrator
 
-The administrator (you, the owner of the service) sees all companies in the admin panel. Create the account the same way and add `--role admin`. It needs a company too; any name works, for example "Service Admin":
+The administrator (you, the owner of the service) sees all companies in the admin panel. Create the account the same way and add `--role admin`. An administrator has **no company of their own**: they only watch over clients (companies, chats read-only, analytics, costs, invitations) and see no Conversations/Pipeline/Customers pages. No `--company` is needed:
 
 ```
 docker compose stop api
-docker compose run --rm -e ADD_USER_PASSWORD="<password>" api node dist/scripts/add-user.js --company "Service Admin" --name "Your Name" --email you@example.com --username owner --role admin
+docker compose run --rm -e ADD_USER_PASSWORD="<password>" api node dist/scripts/add-user.js --name "Your Name" --email you@example.com --username owner --role admin
 docker compose start api
 ```
 
-Without `--role` the user is a normal company user (`member`). Local development: `npm run user:add -- --company "Service Admin" --name "Your Name" --email you@example.com --username owner --role admin` with `ADD_USER_PASSWORD` set.
+Without `--role` the user is a normal company user (`member`). Local development: `npm run user:add -- --name "Your Name" --email you@example.com --username owner --role admin` with `ADD_USER_PASSWORD` set.
 
 ### Administrator panel and invitations
 

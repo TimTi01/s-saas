@@ -6,7 +6,7 @@ import { ZodPipe } from '../common/zod.pipe.js'
 import type { SessionUser } from '../common/types.js'
 import { env } from '../config/env.js'
 import { AuthService } from './auth.service.js'
-import { CurrentUser, Public, SESSION_COOKIE } from './auth.types.js'
+import { AllowAdmin, CurrentUser, Public, SESSION_COOKIE } from './auth.types.js'
 
 const loginSchema = z.object({
   identifier: z.string().min(1, 'Enter your username or email.').max(200),
@@ -48,6 +48,7 @@ export class AuthController {
     return { ok: true }
   }
 
+  @AllowAdmin()
   @Get('me')
   me(@CurrentUser() user: SessionUser): { user: SessionUser } {
     return { user }

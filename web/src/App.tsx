@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router'
 import { AppShell } from '@/components/layout/AppShell'
 import { RequireAdmin } from '@/components/layout/RequireAdmin'
+import { RequireMember } from '@/components/layout/RequireMember'
 import { RequireAuth } from '@/components/layout/RequireAuth'
 import { useStore } from '@/data/store'
 import { AdminCompaniesPage } from '@/features/admin/AdminCompaniesPage'
@@ -32,13 +33,15 @@ export default function App() {
       <Route element={<RequireAuth />}>
         <Route element={<AppShell />}>
           <Route index element={<Home />} />
-          <Route path="/conversations" element={<ConversationsPage />} />
-          <Route path="/conversations/:id" element={<ConversationPage />} />
-          <Route path="/pipeline" element={<PipelinePage />} />
-          <Route path="/analytics" element={<AnalyticsPage />} />
-          <Route path="/customers" element={<CustomersPage />} />
-          <Route path="/customers/:id" element={<CustomerPage />} />
-          <Route path="/settings" element={<SettingsPage />} />
+          <Route element={<RequireMember />}>
+            <Route path="/conversations" element={<ConversationsPage />} />
+            <Route path="/conversations/:id" element={<ConversationPage />} />
+            <Route path="/pipeline" element={<PipelinePage />} />
+            <Route path="/analytics" element={<AnalyticsPage />} />
+            <Route path="/customers" element={<CustomersPage />} />
+            <Route path="/customers/:id" element={<CustomerPage />} />
+            <Route path="/settings" element={<SettingsPage />} />
+          </Route>
           <Route element={<RequireAdmin />}>
             <Route path="/admin" element={<AdminCompaniesPage />} />
             <Route path="/admin/companies/:id" element={<AdminCompanyPage />} />

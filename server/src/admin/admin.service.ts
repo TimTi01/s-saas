@@ -39,6 +39,7 @@ export class AdminService {
     ])
     const since = Date.now() - 30 * DAY_MS
     return companies
+      .filter((c) => !c.service)
       .map((c) => {
         const own = <T extends { companyId: Id }>(rows: T[]) => rows.filter((r) => r.companyId === c.id)
         const msgs = own(messages)
@@ -48,7 +49,6 @@ export class AdminService {
         return {
           id: c.id,
           name: c.name,
-          isService: own(users).some((u) => u.role === 'admin'),
           users: own(users).length,
           customers: own(customers).length,
           conversations: own(conversations).length,
@@ -65,7 +65,7 @@ export class AdminService {
 
   async company(companyId: Id) {
     const company = await this.store.table('companies').get(companyId)
-    if (!company) throw new NotFoundException('Company not found.')
+    if (!company || company.service) throw new NotFoundException('Company not found.')
     const [users, settings, usage, leads] = await Promise.all([
       this.store.table('users').list({ companyId }),
       this.store.table('settings').get(companyId),
@@ -162,6 +162,19 @@ export class AdminService {
       customer: { name: customer?.name ?? null, phone: customer?.phone ?? '' },
       messages: messages.sort((a, b) => a.createdAt - b.createdAt),
     }
+  }
+
+  /** What the client's Analytics page is computed from: no message texts, no names. */
+  async analytics(admin: SessionUser, companyId: Id) {
+    const company = await this.store.table('companies').get(companyId)
+    if (!company || company.service) throw new NotFoundException('Company not found.')
+    const [conversations, leads, leadEvents] = await Promise.all([
+      this.store.table('conversations').list({ companyId }),
+      this.store.table('leads').list({ companyId }),
+      this.store.table('leadEvents').list({ companyId }),
+    ])
+    await this.audit(admin, 'view_analytics', company.id, null, company.name)
+    return { conversations, leads, leadEvents }
   }
 
   // ---- service-wide settings

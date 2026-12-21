@@ -1,6 +1,6 @@
 import { Controller, Get, NotFoundException, Param, Res } from '@nestjs/common'
 import type { Response } from 'express'
-import { CurrentUser } from '../auth/auth.types.js'
+import { AllowAdmin, CurrentUser } from '../auth/auth.types.js'
 import type { SessionUser } from '../common/types.js'
 import { DataStore } from '../store/data-store.js'
 import { MediaService } from './media.service.js'
@@ -13,6 +13,7 @@ export class MediaController {
   ) {}
 
   /** Serves a file of a message, only to users of the company that owns it. */
+  @AllowAdmin()
   @Get(':messageId')
   async get(
     @CurrentUser() user: SessionUser,

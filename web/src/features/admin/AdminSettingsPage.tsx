@@ -32,6 +32,7 @@ interface AuditEntry {
 const ACTION: Record<string, string> = {
   view_chats: 'opened the chat list',
   view_conversation: 'read a conversation',
+  view_analytics: 'opened the analytics',
   edit_company_info: 'edited the company information',
   create_invite: 'created an invitation',
   revoke_invite: 'cancelled an invitation',

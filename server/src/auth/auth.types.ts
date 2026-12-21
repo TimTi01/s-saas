@@ -10,6 +10,10 @@ export const IS_ADMIN = 'isAdmin'
 /** Marks a route that only service administrators may use. */
 export const AdminOnly = () => SetMetadata(IS_ADMIN, true)
 
+export const ALLOW_ADMIN = 'allowAdmin'
+/** A route that both company users and administrators may call. */
+export const AllowAdmin = () => SetMetadata(ALLOW_ADMIN, true)
+
 export const IS_PUBLIC = 'isPublic'
 /** Marks a route that works without a login (login page, webhook, health check). */
 export const Public = () => SetMetadata(IS_PUBLIC, true)
