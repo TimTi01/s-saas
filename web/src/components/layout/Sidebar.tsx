@@ -4,6 +4,7 @@ import {
   Columns3,
   LogOut,
   MailPlus,
+  Wallet,
   MessageSquare,
   Settings,
   SlidersHorizontal,
@@ -31,6 +32,7 @@ const NAV = [
 
 const ADMIN_NAV = [
   { to: '/admin', label: 'Clients', icon: Building2, end: true },
+  { to: '/admin/costs', label: 'AI costs', icon: Wallet, end: false },
   { to: '/admin/invites', label: 'Invitations', icon: MailPlus, end: false },
   { to: '/admin/settings', label: 'Service settings', icon: SlidersHorizontal, end: false },
 ]

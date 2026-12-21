@@ -190,6 +190,35 @@ export interface NotificationRow {
 export interface ConfigRow {
   id: 'global'
   followUp: FollowUpConfig
+  costs?: CostSettings
+  /** The last exchange rates we managed to download. */
+  fx?: FxCache
+}
+
+export const CURRENCIES = ['USD', 'EUR', 'THB', 'RUB', 'AUD', 'GBP', 'CNY'] as const
+export type CurrencyCode = (typeof CURRENCIES)[number]
+
+/** US dollars per one million tokens, as typed in by an administrator. */
+export interface ModelPrice {
+  cacheHit: number
+  cacheMiss: number
+  output: number
+}
+
+/** Used until a price is entered by hand. The real prices are on the provider's pricing page. */
+export const DEFAULT_PRICE: ModelPrice = { cacheHit: 0.028, cacheMiss: 0.28, output: 0.42 }
+
+export interface CostSettings {
+  displayCurrency: CurrencyCode
+  /** Units of the currency per one US dollar. Wins over the downloaded rate. */
+  manualRates: Partial<Record<CurrencyCode, number>>
+  prices: Record<string, ModelPrice>
+}
+
+export interface FxCache {
+  fetchedAt: number
+  /** Units of the currency per one US dollar. */
+  rates: Record<string, number>
 }
 
 export interface FollowUpConfig {

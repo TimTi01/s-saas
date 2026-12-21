@@ -54,6 +54,7 @@ Without `--role` the user is a normal company user (`member`). Local development
 Sign in as the administrator (see above) to open **Administration** in the menu:
 
 - **Clients**: every company with its numbers (users, customers, chats, messages, AI tokens, WhatsApp). Open a company to read its chats (read-only, every opening is logged in the audit log) and to write **Company information**: the free text the AI uses to answer for this company. The company's own users cannot see or edit it.
+- **AI costs**: what the AI spends per day and per company, in USD, EUR, THB, RUB, AUD, GBP or CNY, with charts, token counts, cost per AI reply and the live DeepSeek account balance. Token prices are typed in by hand (there is no public price API); exchange rates are downloaded twice a day from a free service (`open.er-api.com`) and can be overridden by hand. If the rate service cannot be reached the page says so and uses the last known rates. Costs are counted from the moment this feature was installed.
 - **Invitations**: create a one-time sign-up link (it expires). Whoever opens it creates a company and a normal user, never an administrator. The link is shown once; only its hash is stored.
 - **Service settings**: follow-up message rules (saved now, sending comes later) and the audit log.
 

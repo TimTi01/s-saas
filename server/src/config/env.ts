@@ -38,6 +38,8 @@ const schema = z.object({
   AI_WAIT_MORE_MS: z.coerce.number().int().min(0).default(6000),
   /** The AI never waits longer than this from the first unanswered message. */
   AI_MAX_WAIT_MS: z.coerce.number().int().min(0).default(30000),
+  /** Free source of USD exchange rates (open.er-api.com format). */
+  FX_RATES_URL: z.string().url().default('https://open.er-api.com/v6/latest/USD'),
   AI_MAX_HISTORY: z.coerce.number().int().min(2).default(20),
   /** Safety valve against loops and spam: after this many AI replies per hour a manager is called. */
   AI_MAX_REPLIES_PER_HOUR: z.coerce.number().int().min(1).default(20),

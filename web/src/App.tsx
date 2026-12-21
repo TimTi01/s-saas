@@ -4,6 +4,7 @@ import { RequireAdmin } from '@/components/layout/RequireAdmin'
 import { RequireAuth } from '@/components/layout/RequireAuth'
 import { useStore } from '@/data/store'
 import { AdminCompaniesPage } from '@/features/admin/AdminCompaniesPage'
+import { AdminCostsPage } from '@/features/admin/AdminCostsPage'
 import { AdminCompanyPage } from '@/features/admin/AdminCompanyPage'
 import { AdminInvitesPage } from '@/features/admin/AdminInvitesPage'
 import { AdminSettingsPage } from '@/features/admin/AdminSettingsPage'
@@ -41,6 +42,7 @@ export default function App() {
           <Route element={<RequireAdmin />}>
             <Route path="/admin" element={<AdminCompaniesPage />} />
             <Route path="/admin/companies/:id" element={<AdminCompanyPage />} />
+            <Route path="/admin/costs" element={<AdminCostsPage />} />
             <Route path="/admin/invites" element={<AdminInvitesPage />} />
             <Route path="/admin/settings" element={<AdminSettingsPage />} />
           </Route>

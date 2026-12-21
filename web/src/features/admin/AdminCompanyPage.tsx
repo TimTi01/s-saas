@@ -129,7 +129,9 @@ function Overview({ data }: { data: CompanyDetail }) {
       <Card>
         <CardHeader>
           <CardTitle>AI usage (last 30 days)</CardTitle>
-          <CardDescription>The detailed costs page comes next.</CardDescription>
+          <CardDescription>
+            Money and charts: <Link to="/admin/costs" className="underline">AI costs</Link>.
+          </CardDescription>
         </CardHeader>
         <CardContent className="text-sm">
           {total.requests} requests, {formatTokens(total.tokens)} tokens

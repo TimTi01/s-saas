@@ -1,9 +1,10 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Put } from '@nestjs/common'
+import { Body, Controller, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common'
 import { z } from 'zod'
 import { AdminOnly, CurrentUser } from '../auth/auth.types.js'
-import type { SessionUser } from '../common/types.js'
+import { CURRENCIES, type SessionUser } from '../common/types.js'
 import { ZodPipe } from '../common/zod.pipe.js'
 import { AdminService } from './admin.service.js'
+import { CostsService } from './costs.service.js'
 
 const infoSchema = z.object({
   companyName: z.string().trim().min(1, 'The company name is required.').max(200),
@@ -20,6 +21,16 @@ const followUpSchema = z
   })
   .refine((v) => v.windowStart < v.windowEnd, { message: 'The window must start before it ends.' })
 
+const price = z.number().min(0).max(10_000)
+const costSettingsSchema = z.object({
+  displayCurrency: z.enum(CURRENCIES),
+  // A rate sets the exchange rate by hand; leaving a currency out removes its manual rate.
+  manualRates: z.partialRecord(z.enum(CURRENCIES), z.number().positive().max(1_000_000)).default({}),
+  prices: z
+    .record(z.string().min(1).max(80), z.object({ cacheHit: price, cacheMiss: price, output: price }))
+    .default({}),
+})
+
 const inviteSchema = z.object({
   label: z.string().trim().max(120).default(''),
   days: z.number().int().min(1).max(60).default(7),
@@ -29,7 +40,10 @@ const inviteSchema = z.object({
 @AdminOnly()
 @Controller('admin')
 export class AdminController {
-  constructor(private readonly admin: AdminService) {}
+  constructor(
+    private readonly admin: AdminService,
+    private readonly costs: CostsService,
+  ) {}
 
   @Get('companies')
   companies() {
@@ -77,6 +91,27 @@ export class AdminController {
   ) {
     await this.admin.setFollowUp(user, body)
     return { ok: true }
+  }
+
+  @Get('costs')
+  costReport(@Query('days') days?: string) {
+    const n = Number(days)
+    return this.costs.report([7, 30, 90].includes(n) ? n : 30)
+  }
+
+  @Put('costs/settings')
+  async saveCosts(
+    @CurrentUser() user: SessionUser,
+    @Body(new ZodPipe(costSettingsSchema)) body: z.infer<typeof costSettingsSchema>,
+  ) {
+    await this.costs.saveSettings(user, body)
+    return { ok: true }
+  }
+
+  @Post('costs/refresh-rates')
+  @HttpCode(200)
+  refreshRates() {
+    return this.costs.fx(true)
   }
 
   @Get('invites')
