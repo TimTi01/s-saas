@@ -6,6 +6,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { formatListDate } from '@/lib/format'
 import { useApi } from './useApi'
+import { t } from '@/i18n'
 
 export interface CompanySummary {
   id: string
@@ -33,7 +34,7 @@ export function AdminCompaniesPage() {
         title="Clients"
         description="Every company that uses the service. Open one to read its chats and edit what the AI knows about it."
       />
-      {loading && !data && <Loader2 className="size-5 animate-spin text-muted-foreground" aria-label="Loading" />}
+      {loading && !data && <Loader2 className="size-5 animate-spin text-muted-foreground" aria-label={t('Loading')} />}
       {error && <p className="text-sm text-destructive">{error}</p>}
       {data && (
         <Card>
@@ -41,14 +42,14 @@ export function AdminCompaniesPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Company</TableHead>
-                  <TableHead className="text-right">Users</TableHead>
-                  <TableHead className="text-right">Customers</TableHead>
-                  <TableHead className="text-right">Chats</TableHead>
-                  <TableHead className="text-right">Messages (AI)</TableHead>
-                  <TableHead className="text-right">Tokens, 30 d</TableHead>
-                  <TableHead>WhatsApp</TableHead>
-                  <TableHead>Last activity</TableHead>
+                  <TableHead>{t('Company')}</TableHead>
+                  <TableHead className="text-right">{t('Users')}</TableHead>
+                  <TableHead className="text-right">{t('Customers')}</TableHead>
+                  <TableHead className="text-right">{t('Chats')}</TableHead>
+                  <TableHead className="text-right">{t('Messages (AI)')}</TableHead>
+                  <TableHead className="text-right">{t('Tokens, 30 d')}</TableHead>
+                  <TableHead>{t('WhatsApp')}</TableHead>
+                  <TableHead>{t('Last activity')}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -65,7 +66,7 @@ export function AdminCompaniesPage() {
                       {c.conversations}
                       {c.needsManager > 0 && (
                         <Badge variant="destructive" className="ml-2">
-                          {c.needsManager} need a manager
+                          {c.needsManager} {t('need a manager')}
                         </Badge>
                       )}
                     </TableCell>
@@ -75,7 +76,7 @@ export function AdminCompaniesPage() {
                     <TableCell className="text-right">{formatTokens(c.tokens30d)}</TableCell>
                     <TableCell>
                       <Badge variant={c.whatsappConnected ? 'default' : 'secondary'}>
-                        {c.whatsappConnected ? 'linked' : 'not linked'}
+                        {c.whatsappConnected ? t('linked') : t('not linked')}
                       </Badge>
                     </TableCell>
                     <TableCell className="text-muted-foreground">

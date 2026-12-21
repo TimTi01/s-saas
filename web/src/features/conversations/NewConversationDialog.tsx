@@ -19,6 +19,7 @@ import type { Channel, ID } from '@/data/types'
 import { reportError } from '@/lib/errors'
 import { validatePhone } from '@/lib/phone'
 import { createConversation } from '@/services/conversations.service'
+import { t } from '@/i18n'
 
 const CHANNEL_OPTIONS = CHANNELS.map((c) => ({ value: c.id, label: c.label }))
 
@@ -55,7 +56,7 @@ export function NewConversationDialog({ open, onOpenChange }: Props) {
     e.preventDefault()
     const error = validatePhone(phone)
     if (error) {
-      setPhoneError(error)
+      setPhoneError(t(error))
       return
     }
     setSubmitting(true)
@@ -69,11 +70,11 @@ export function NewConversationDialog({ open, onOpenChange }: Props) {
       setSubmitting(false)
     }
     if (!result.ok) {
-      setPhoneError(result.error)
+      setPhoneError(t(result.error))
       setExistingId(result.existingConversationId ?? null)
       return
     }
-    toast.success(result.customerReused ? 'Conversation created for an existing customer.' : 'Conversation created.')
+    toast.success(result.customerReused ? t('Conversation created for an existing customer.') : t('Conversation created.'))
     handleOpenChange(false)
     navigate(`/conversations/${result.conversationId}`)
   }
@@ -83,15 +84,14 @@ export function NewConversationDialog({ open, onOpenChange }: Props) {
       <DialogContent className="sm:max-w-lg">
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4" noValidate>
           <DialogHeader>
-            <DialogTitle>New conversation</DialogTitle>
+            <DialogTitle>{t('New conversation')}</DialogTitle>
             <DialogDescription>
-              Add a customer and give the AI assistant the background it needs. No message is sent
-              to the customer automatically.
+              {t('Add a customer and give the AI assistant the background it needs. No message is sent to the customer automatically.')}
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-1.5">
-            <Label htmlFor="nc-phone">Phone number *</Label>
+            <Label htmlFor="nc-phone">{t('Phone number')} *</Label>
             <Input
               id="nc-phone"
               type="tel"
@@ -117,7 +117,7 @@ export function NewConversationDialog({ open, onOpenChange }: Props) {
                       navigate(`/conversations/${existingId}`)
                     }}
                   >
-                    Open it
+                    {t('Open it')}
                   </button>
                 )}
               </p>
@@ -125,46 +125,46 @@ export function NewConversationDialog({ open, onOpenChange }: Props) {
           </div>
 
           <div className="space-y-1.5">
-            <Label>Messaging channel *</Label>
+            <Label>{t('Messaging channel')} *</Label>
             <SimpleSelect
               value={channel}
               onValueChange={setChannel}
               options={CHANNEL_OPTIONS}
               className="w-full"
-              aria-label="Messaging channel"
+              aria-label={t('Messaging channel')}
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="nc-name">Customer name</Label>
+            <Label htmlFor="nc-name">{t('Customer name')}</Label>
             <Input
               id="nc-name"
-              placeholder="Optional"
+              placeholder={t('Optional')}
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="nc-context">Initial context</Label>
+            <Label htmlFor="nc-context">{t('Initial context')}</Label>
             <Textarea
               id="nc-context"
               rows={5}
-              placeholder="e.g. The customer previously contacted the sales manager by phone. They are interested in installing windows in a private house…"
+              placeholder={t('e.g. The customer previously contacted the sales manager by phone. They are interested in installing windows in a private house…')}
               value={context}
               onChange={(e) => setContext(e.target.value)}
             />
             <p className="text-xs text-muted-foreground">
-              Internal note for the AI assistant. It is never sent to the customer.
+              {t('Internal note for the AI assistant. It is never sent to the customer.')}
             </p>
           </div>
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
-              Cancel
+              {t('Cancel')}
             </Button>
             <Button type="submit" disabled={submitting}>
-              Create conversation
+              {t('Create conversation')}
             </Button>
           </DialogFooter>
         </form>

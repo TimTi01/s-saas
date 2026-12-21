@@ -12,6 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { reportError } from '@/lib/errors'
 import { formatListDate } from '@/lib/format'
 import { useApi } from './useApi'
+import { t } from '@/i18n'
 
 interface Invite {
   id: string
@@ -49,7 +50,7 @@ export function AdminInvitesPage() {
   async function revoke(id: string) {
     try {
       await api('POST', `/admin/invites/${id}/revoke`)
-      toast.success('The invitation was cancelled.')
+      toast.success(t('The invitation was cancelled.'))
       reload()
     } catch (err) {
       reportError(err)
@@ -62,7 +63,7 @@ export function AdminInvitesPage() {
       await navigator.clipboard.writeText(link)
       setCopied(true)
     } catch {
-      toast.error('Could not copy. Select the link and copy it by hand.')
+      toast.error(t('Could not copy. Select the link and copy it by hand.'))
     }
   }
 
@@ -75,34 +76,34 @@ export function AdminInvitesPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>New invitation</CardTitle>
+          <CardTitle>{t('New invitation')}</CardTitle>
           <CardDescription>
-            Whoever opens the link creates their company and an account (never an administrator account).
+            {t('Whoever opens the link creates their company and an account (never an administrator account).')}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid gap-3 sm:grid-cols-[1fr_8rem_auto] sm:items-end">
             <div className="space-y-1.5">
-              <Label htmlFor="inv-label">Note (who is it for)</Label>
-              <Input id="inv-label" value={label} onChange={(e) => setLabel(e.target.value)} placeholder="Windows company, Phuket" />
+              <Label htmlFor="inv-label">{t('Note (who is it for)')}</Label>
+              <Input id="inv-label" value={label} onChange={(e) => setLabel(e.target.value)} placeholder={t('Windows company, Phuket')} />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="inv-days">Valid for (days)</Label>
+              <Label htmlFor="inv-days">{t('Valid for (days)')}</Label>
               <Input id="inv-days" type="number" min={1} max={60} value={days} onChange={(e) => setDays(e.target.value)} />
             </div>
             <Button onClick={create} disabled={busy}>
               {busy ? <Loader2 className="animate-spin" data-icon="inline-start" /> : <Plus data-icon="inline-start" />}
-              Create link
+              {t('Create link')}
             </Button>
           </div>
           {link && (
             <div className="space-y-2 rounded-lg border border-primary/40 bg-primary/5 p-3">
-              <p className="text-sm font-medium">Copy the link now: it is shown only once.</p>
+              <p className="text-sm font-medium">{t('Copy the link now: it is shown only once.')}</p>
               <div className="flex gap-2">
-                <Input readOnly value={link} onFocus={(e) => e.currentTarget.select()} aria-label="Invitation link" />
+                <Input readOnly value={link} onFocus={(e) => e.currentTarget.select()} aria-label={t('Invitation link')} />
                 <Button variant="outline" onClick={copy}>
                   {copied ? <Check data-icon="inline-start" /> : <Copy data-icon="inline-start" />}
-                  {copied ? 'Copied' : 'Copy'}
+                  {copied ? t('Copied') : t('Copy')}
                 </Button>
               </div>
             </div>
@@ -112,21 +113,21 @@ export function AdminInvitesPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>All invitations</CardTitle>
+          <CardTitle>{t('All invitations')}</CardTitle>
         </CardHeader>
         <CardContent className="overflow-x-auto p-0">
-          {loading && !data && <Loader2 className="m-4 size-5 animate-spin text-muted-foreground" aria-label="Loading" />}
+          {loading && !data && <Loader2 className="m-4 size-5 animate-spin text-muted-foreground" aria-label={t('Loading')} />}
           {error && <p className="p-4 text-sm text-destructive">{error}</p>}
-          {data && data.length === 0 && <p className="p-4 text-sm text-muted-foreground">No invitations yet.</p>}
+          {data && data.length === 0 && <p className="p-4 text-sm text-muted-foreground">{t('No invitations yet.')}</p>}
           {data && data.length > 0 && (
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Note</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Created</TableHead>
-                  <TableHead>Expires</TableHead>
-                  <TableHead>Used by</TableHead>
+                  <TableHead>{t('Note')}</TableHead>
+                  <TableHead>{t('Status')}</TableHead>
+                  <TableHead>{t('Created')}</TableHead>
+                  <TableHead>{t('Expires')}</TableHead>
+                  <TableHead>{t('Used by')}</TableHead>
                   <TableHead />
                 </TableRow>
               </TableHeader>
@@ -135,7 +136,7 @@ export function AdminInvitesPage() {
                   <TableRow key={i.id}>
                     <TableCell>{i.label || '—'}</TableCell>
                     <TableCell>
-                      <Badge variant={i.status === 'active' ? 'default' : 'secondary'}>{i.status}</Badge>
+                      <Badge variant={i.status === 'active' ? 'default' : 'secondary'}>{t(i.status)}</Badge>
                     </TableCell>
                     <TableCell className="text-muted-foreground">{formatListDate(i.createdAt)}</TableCell>
                     <TableCell className="text-muted-foreground">{formatListDate(i.expiresAt)}</TableCell>
@@ -143,7 +144,7 @@ export function AdminInvitesPage() {
                     <TableCell className="text-right">
                       {i.status === 'active' && (
                         <Button variant="ghost" size="sm" onClick={() => revoke(i.id)}>
-                          Cancel
+                          {t('Cancel')}
                         </Button>
                       )}
                     </TableCell>

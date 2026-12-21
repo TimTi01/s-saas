@@ -7,7 +7,9 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { APP_NAME } from '@/config'
 import { useStore } from '@/data/store'
+import { LanguageSwitch } from '@/components/layout/LanguageSwitch'
 import { login } from '@/services/auth.service'
+import { t } from '@/i18n'
 
 export function LoginPage() {
   const { phase } = useStore()
@@ -23,7 +25,7 @@ export function LoginPage() {
   if (phase === 'loading') {
     return (
       <div className="grid min-h-svh place-items-center text-muted-foreground">
-        <Loader2 className="size-6 animate-spin" aria-label="Loading" />
+        <Loader2 className="size-6 animate-spin" aria-label={t('Loading')} />
       </div>
     )
   }
@@ -34,7 +36,7 @@ export function LoginPage() {
     setError(null)
     const result = await login(identifier, password)
     setSubmitting(false)
-    if (!result.ok) setError(result.error)
+    if (!result.ok) setError(t(result.error))
   }
 
   return (
@@ -49,15 +51,15 @@ export function LoginPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Log in</CardTitle>
+            <CardTitle>{t('Log in')}</CardTitle>
             <CardDescription>
-              Sign-up is by invitation only. Ask your administrator for a link.
+              {t('Sign-up is by invitation only. Ask your administrator for a link.')}
             </CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="space-y-4" noValidate>
               <div className="space-y-1.5">
-                <Label htmlFor="identifier">Username or email</Label>
+                <Label htmlFor="identifier">{t('Username or email')}</Label>
                 <Input
                   id="identifier"
                   autoComplete="username"
@@ -71,7 +73,7 @@ export function LoginPage() {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="password">Password</Label>
+                <Label htmlFor="password">{t('Password')}</Label>
                 <div className="relative">
                   <Input
                     id="password"
@@ -91,7 +93,7 @@ export function LoginPage() {
                     size="icon-sm"
                     className="absolute top-0.5 right-0.5"
                     onClick={() => setShowPassword((v) => !v)}
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    aria-label={showPassword ? t('Hide password') : t('Show password')}
                   >
                     {showPassword ? <EyeOff /> : <Eye />}
                   </Button>
@@ -104,11 +106,12 @@ export function LoginPage() {
               )}
               <Button type="submit" className="w-full" size="lg" disabled={submitting}>
                 {submitting && <Loader2 className="animate-spin" data-icon="inline-start" />}
-                Log in
+                {t('Log in')}
               </Button>
             </form>
           </CardContent>
         </Card>
+        <LanguageSwitch className="justify-center" />
       </div>
     </div>
   )

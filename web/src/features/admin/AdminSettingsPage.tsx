@@ -13,6 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { reportError } from '@/lib/errors'
 import { formatDateTime } from '@/lib/format'
 import { useApi } from './useApi'
+import { t } from '@/i18n'
 
 interface FollowUp {
   enabled: boolean
@@ -62,7 +63,7 @@ function FollowUpCard() {
     setSaving(true)
     try {
       await api('PUT', '/admin/follow-up', draft)
-      toast.success('Saved.')
+      toast.success(t('Saved.'))
       reload()
     } catch (err) {
       reportError(err)
@@ -78,27 +79,22 @@ function FollowUpCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Follow-up messages</CardTitle>
+        <CardTitle>{t('Follow-up messages')}</CardTitle>
         <CardDescription>
-          If a customer goes silent after an AI message, the AI writes one short, personal reminder inside the same
-          conversation: never more than one per day, only inside the sending window (company time), at most 3 per
-          silence. It stops for good when the customer writes (a new silence then starts), asks to be left alone, a
-          manager takes over, or the lead is lost or sold. A reminder that is more than 2 hours late (for example after
-          the server was down) is dropped instead of sent. Turn it on only when you are ready: unsolicited messages from
-          an unofficial WhatsApp number can get the number blocked.
+          {t('If a customer goes silent after an AI message, the AI writes one short, personal reminder inside the same conversation: never more than one per day, only inside the sending window (company time), at most 3 per silence. It stops for good when the customer writes (a new silence then starts), asks to be left alone, a manager takes over, or the lead is lost or sold. A reminder that is more than 2 hours late (for example after the server was down) is dropped instead of sent. Turn it on only when you are ready: unsolicited messages from an unofficial WhatsApp number can get the number blocked.')}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
-        {loading && !draft && <Loader2 className="size-5 animate-spin text-muted-foreground" aria-label="Loading" />}
+        {loading && !draft && <Loader2 className="size-5 animate-spin text-muted-foreground" aria-label={t('Loading')} />}
         {error && <p className="text-sm text-destructive">{error}</p>}
         {draft && (
           <>
             <div className="flex items-center gap-3">
               <Switch checked={draft.enabled} onCheckedChange={(v) => setDraft({ ...draft, enabled: v })} id="fu-enabled" />
-              <Label htmlFor="fu-enabled">Follow-ups enabled</Label>
+              <Label htmlFor="fu-enabled">{t('Follow-ups enabled')}</Label>
             </div>
             <div className="space-y-1.5">
-              <Label>Hours of silence before each follow-up (counted from the previous message)</Label>
+              <Label>{t('Hours of silence before each follow-up (counted from the previous message)')}</Label>
               <div className="flex flex-wrap gap-2">
                 {steps.map((h, i) => (
                   <Input
@@ -107,39 +103,39 @@ function FollowUpCard() {
                     min={1}
                     max={720}
                     className="w-24"
-                    aria-label={`Follow-up ${i + 1}, hours`}
+                    aria-label={t('Follow-up {n}, hours', { n: i + 1 })}
                     value={h}
                     onChange={(e) => setStep(i, e.target.value)}
                   />
                 ))}
                 {steps.length < 3 && (
                   <Button variant="outline" onClick={() => setDraft({ ...draft, stepsHours: [...steps, 24] })}>
-                    Add a step
+                    {t('Add a step')}
                   </Button>
                 )}
                 {steps.length > 1 && (
                   <Button variant="ghost" onClick={() => setDraft({ ...draft, stepsHours: steps.slice(0, -1) })}>
-                    Remove the last
+                    {t('Remove the last')}
                   </Button>
                 )}
               </div>
               <p className="text-xs text-muted-foreground">
-                With the "one per day" rule a step shorter than 24 hours after the previous follow-up waits until a day has passed.
+                {t('With the "one per day" rule a step shorter than 24 hours after the previous follow-up waits until a day has passed.')}
               </p>
             </div>
             <div className="flex flex-wrap gap-4">
               <div className="space-y-1.5">
-                <Label htmlFor="fu-start">Sending window starts</Label>
+                <Label htmlFor="fu-start">{t('Sending window starts')}</Label>
                 <Input id="fu-start" type="time" value={draft.windowStart} onChange={(e) => setDraft({ ...draft, windowStart: e.target.value })} />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="fu-end">Sending window ends</Label>
+                <Label htmlFor="fu-end">{t('Sending window ends')}</Label>
                 <Input id="fu-end" type="time" value={draft.windowEnd} onChange={(e) => setDraft({ ...draft, windowEnd: e.target.value })} />
               </div>
             </div>
             <Button onClick={save} disabled={saving}>
               {saving && <Loader2 className="animate-spin" data-icon="inline-start" />}
-              Save
+              {t('Save')}
             </Button>
           </>
         )}
@@ -153,20 +149,20 @@ function AuditCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Audit log</CardTitle>
-        <CardDescription>Who looked at or changed what. Repeated openings within 10 minutes count once.</CardDescription>
+        <CardTitle>{t('Audit log')}</CardTitle>
+        <CardDescription>{t('Who looked at or changed what. Repeated openings within 10 minutes count once.')}</CardDescription>
       </CardHeader>
       <CardContent className="overflow-x-auto p-0">
         {error && <p className="p-4 text-sm text-destructive">{error}</p>}
-        {data && data.length === 0 && <p className="p-4 text-sm text-muted-foreground">Nothing yet.</p>}
+        {data && data.length === 0 && <p className="p-4 text-sm text-muted-foreground">{t('Nothing yet.')}</p>}
         {data && data.length > 0 && (
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>When</TableHead>
-                <TableHead>Administrator</TableHead>
-                <TableHead>Action</TableHead>
-                <TableHead>Company</TableHead>
+                <TableHead>{t('When')}</TableHead>
+                <TableHead>{t('Administrator')}</TableHead>
+                <TableHead>{t('Action')}</TableHead>
+                <TableHead>{t('Company')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -174,7 +170,7 @@ function AuditCard() {
                 <TableRow key={a.id}>
                   <TableCell className="text-muted-foreground">{formatDateTime(a.at)}</TableCell>
                   <TableCell>{a.adminName}</TableCell>
-                  <TableCell>{ACTION[a.action] ?? a.action}</TableCell>
+                  <TableCell>{t(ACTION[a.action] ?? a.action)}</TableCell>
                   <TableCell>{a.companyName ? <Badge variant="secondary">{a.companyName}</Badge> : '—'}</TableCell>
                 </TableRow>
               ))}

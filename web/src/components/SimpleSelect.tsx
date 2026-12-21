@@ -5,6 +5,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { t } from '@/i18n'
 
 export interface Option<T extends string = string> {
   value: T
@@ -34,19 +35,19 @@ export function SimpleSelect<T extends string>({
   return (
     <Select
       value={value}
-      items={options}
+      items={options.map((o) => ({ ...o, label: t(o.label) }))}
       disabled={disabled}
       onValueChange={(v) => {
         if (v !== null) onValueChange(v as T)
       }}
     >
       <SelectTrigger className={className} aria-label={ariaLabel}>
-        <SelectValue placeholder={placeholder} />
+        <SelectValue placeholder={placeholder ? t(placeholder) : placeholder} />
       </SelectTrigger>
       <SelectContent>
         {options.map((o) => (
           <SelectItem key={o.value} value={o.value}>
-            {o.label}
+            {t(o.label)}
           </SelectItem>
         ))}
       </SelectContent>

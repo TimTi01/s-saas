@@ -20,7 +20,9 @@ import { initials } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { logout } from '@/services/auth.service'
 import { NotificationBell } from './NotificationBell'
+import { LanguageSwitch } from './LanguageSwitch'
 import { ThemeSwitch } from './ThemeSwitch'
+import { t } from '@/i18n'
 
 const NAV = [
   { to: '/conversations', label: 'Conversations', icon: MessageSquare },
@@ -63,7 +65,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
       }
     >
       <Icon className="size-4" />
-      {label}
+      {t(label)}
     </NavLink>
   )
 
@@ -76,7 +78,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         <div className="min-w-0 leading-tight">
           <p className="truncate text-sm font-semibold">{APP_NAME}</p>
           <p className="truncate text-xs text-muted-foreground">
-            {user.role === 'admin' ? 'Administration' : settings.companyName || company.name}
+            {user.role === 'admin' ? t('Administration') : settings.companyName || company.name}
           </p>
         </div>
         {user.role !== 'admin' && (
@@ -86,7 +88,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         )}
       </div>
 
-      <nav className="flex flex-1 flex-col gap-1" aria-label="Main">
+      <nav className="flex flex-1 flex-col gap-1" aria-label={t('Main')}>
         {user.role === 'admin'
           ? ADMIN_NAV.map((item) => navLink(item.to, item.label, item.icon, item.end))
           : NAV.map(({ to, label, icon }) => navLink(to, label, icon, false))}
@@ -94,6 +96,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 
       <div className="flex flex-col gap-2 border-t pt-3">
         <ThemeSwitch />
+        <LanguageSwitch className="px-2" />
         <div className="flex items-center gap-2.5 px-2">
           <Avatar>
             <AvatarFallback>{initials(user.name)}</AvatarFallback>
@@ -102,7 +105,7 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
             <p className="truncate text-sm font-medium">{user.name}</p>
             <p className="truncate text-xs text-muted-foreground">{user.email}</p>
           </div>
-          <Button variant="ghost" size="icon" onClick={() => void handleLogout()} aria-label="Log out" title="Log out">
+          <Button variant="ghost" size="icon" onClick={() => void handleLogout()} aria-label={t('Log out')} title={t('Log out')}>
             <LogOut />
           </Button>
         </div>

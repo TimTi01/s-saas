@@ -1,6 +1,7 @@
 import { TriangleAlert } from 'lucide-react'
 import { useStore } from '@/data/store'
 import { useSystemStatus } from '@/services/system.service'
+import { t } from '@/i18n'
 
 /** Warns when something outside the page is not working: server, WhatsApp or the AI. */
 export function SystemBanner() {
@@ -10,21 +11,21 @@ export function SystemBanner() {
   const system = useSystemStatus()
 
   const warnings: string[] = []
-  if (offline) warnings.push('Connection to the server was lost. Trying again…')
+  if (offline) warnings.push(t('Connection to the server was lost. Trying again…'))
   if (system) {
     const wa = system.whatsapp
     if (wa.error) {
-      warnings.push('The WhatsApp service (WAHA) cannot be reached. Messages cannot be sent or received.')
+      warnings.push(t('The WhatsApp service (WAHA) cannot be reached. Messages cannot be sent or received.'))
     } else if (wa.status !== 'WORKING' && !isAdmin) {
       warnings.push(
-        'WhatsApp is not connected, so messages cannot be sent or received. Open Settings → WhatsApp and scan the QR code.',
+        t('WhatsApp is not connected, so messages cannot be sent or received. Open Settings → WhatsApp and scan the QR code.'),
       )
     }
     if (!system.ai.enabled) {
-      warnings.push('AI replies are off: no DeepSeek key is set. Every new chat goes to a manager.')
+      warnings.push(t('AI replies are off: no DeepSeek key is set. Every new chat goes to a manager.'))
     }
     if (!system.webhookSecretConfigured) {
-      warnings.push('Incoming WhatsApp messages are blocked: the webhook secret is not set.')
+      warnings.push(t('Incoming WhatsApp messages are blocked: the webhook secret is not set.'))
     }
   }
   if (warnings.length === 0) return null

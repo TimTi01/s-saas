@@ -4,6 +4,7 @@ import type { Customer, Lead } from '@/data/types'
 import { formatDate, formatMoney } from '@/lib/format'
 import { displayPhone } from '@/lib/phone'
 import { cn } from '@/lib/utils'
+import { t } from '@/i18n'
 
 interface ViewProps {
   lead: Lead
@@ -21,7 +22,7 @@ export function LeadCardView({ lead, customer, className }: ViewProps) {
         className,
       )}
     >
-      <p className="truncate font-medium">{customer?.name ?? 'Unknown customer'}</p>
+      <p className="truncate font-medium">{customer?.name ?? t('Unknown customer')}</p>
       <p className="mt-0.5 line-clamp-2 text-muted-foreground">{lead.description}</p>
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1">
@@ -57,7 +58,7 @@ export function LeadCard({ lead, customer, onOpen, draggable }: Props) {
       {...listeners}
       role="button"
       tabIndex={0}
-      aria-label={`Open lead: ${customer?.name ?? 'Unknown customer'}`}
+      aria-label={`${t('Open lead')}: ${customer?.name ?? t('Unknown customer')}`}
       onClick={() => onOpen(lead.id)}
       onKeyDown={(e) => {
         if (e.key === 'Enter') onOpen(lead.id)

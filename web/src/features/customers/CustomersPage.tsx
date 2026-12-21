@@ -16,6 +16,7 @@ import { useRequiredTenant } from '@/hooks/useTenant'
 import { formatDate } from '@/lib/format'
 import { displayPhone, phoneKey } from '@/lib/phone'
 import { cn } from '@/lib/utils'
+import { t } from '@/i18n'
 
 type SortKey = 'name' | 'conversations' | 'firstContact' | 'lastContact'
 
@@ -102,7 +103,7 @@ export function CustomersPage() {
             active && 'text-foreground',
           )}
         >
-          {label}
+          {t(label)}
           <Icon className="size-3.5" />
         </button>
       </TableHead>
@@ -111,26 +112,26 @@ export function CustomersPage() {
 
   return (
     <div className="space-y-5">
-      <PageHeader title="Customers" description={`${customers.length} in your database`} />
+      <PageHeader title="Customers" description={t('{n} in your database', { n: customers.length })} />
 
       <div className="relative sm:max-w-sm">
         <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
         <Input
           className="pl-8"
-          placeholder="Search by name or phone"
+          placeholder={t('Search by name or phone')}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          aria-label="Search customers"
+          aria-label={t('Search customers')}
         />
       </div>
 
       {visible.length === 0 ? (
         <EmptyState
-          title={customers.length === 0 ? 'No customers yet' : 'No customers found'}
+          title={customers.length === 0 ? t('No customers yet') : t('No customers found')}
           description={
             customers.length === 0
-              ? 'Customers appear here when you create a conversation or a lead.'
-              : 'Try a different name or phone number.'
+              ? t('Customers appear here when you create a conversation or a lead.')
+              : t('Try a different name or phone number.')
           }
         />
       ) : (
@@ -139,7 +140,7 @@ export function CustomersPage() {
             <TableHeader>
               <TableRow>
                 <SortHead k="name" label="Name" />
-                <TableHead className="hidden sm:table-cell">Phone number</TableHead>
+                <TableHead className="hidden sm:table-cell">{t('Phone number')}</TableHead>
                 <SortHead k="conversations" label="Conversations" className="hidden md:table-cell" />
                 <SortHead k="firstContact" label="First contact" className="hidden lg:table-cell" />
                 <SortHead k="lastContact" label="Last contact" />
@@ -154,7 +155,7 @@ export function CustomersPage() {
                       onClick={(e) => e.stopPropagation()}
                       className="font-medium hover:underline"
                     >
-                      {r.name ?? 'Unknown customer'}
+                      {r.name ?? t('Unknown customer')}
                     </Link>
                     <span className="block text-xs text-muted-foreground sm:hidden">{displayPhone(r.phone)}</span>
                   </TableCell>

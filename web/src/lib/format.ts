@@ -1,34 +1,29 @@
 import { COMPANY_TIMEZONE } from '@/config'
+import { currentLocale } from '@/i18n'
 
 const tz = COMPANY_TIMEZONE
 
-const dayKeyFmt = new Intl.DateTimeFormat('en-CA', {
-  timeZone: tz,
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-})
-const timeFmt = new Intl.DateTimeFormat('en-GB', {
-  timeZone: tz,
-  hour: '2-digit',
-  minute: '2-digit',
-})
-const dayMonthFmt = new Intl.DateTimeFormat('en-GB', {
-  timeZone: tz,
-  day: 'numeric',
-  month: 'short',
-})
-const fullDateFmt = new Intl.DateTimeFormat('en-GB', {
-  timeZone: tz,
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-})
-const yearFmt = new Intl.DateTimeFormat('en-GB', { timeZone: tz, year: 'numeric' })
+/** Formatters are built per language, so dates follow the language that is switched on. */
+const cache = new Map<string, Intl.DateTimeFormat>()
+function fmt(locale: string, opts: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+  const key = locale + JSON.stringify(opts)
+  let f = cache.get(key)
+  if (!f) {
+    f = new Intl.DateTimeFormat(locale, { timeZone: tz, ...opts })
+    cache.set(key, f)
+  }
+  return f
+}
+
+const dayKeyFmt = () => fmt('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit' })
+const timeFmt = () => fmt(currentLocale(), { hour: '2-digit', minute: '2-digit' })
+const dayMonthFmt = () => fmt(currentLocale(), { day: 'numeric', month: 'short' })
+const fullDateFmt = () => fmt(currentLocale(), { day: 'numeric', month: 'short', year: 'numeric' })
+const yearFmt = () => fmt('en-GB', { year: 'numeric' })
 
 /** `YYYY-MM-DD` of a timestamp in the company timezone. */
 export function dayKey(ts: number): string {
-  return dayKeyFmt.format(ts)
+  return dayKeyFmt().format(ts)
 }
 
 export function addDaysToKey(key: string, days: number): string {
@@ -38,31 +33,31 @@ export function addDaysToKey(key: string, days: number): string {
 }
 
 export function formatTime(ts: number): string {
-  return timeFmt.format(ts)
+  return timeFmt().format(ts)
 }
 
 export function formatDate(ts: number): string {
-  return fullDateFmt.format(ts)
+  return fullDateFmt().format(ts)
 }
 
 export function formatDateTime(ts: number): string {
-  return `${dayMonthFmt.format(ts)}, ${timeFmt.format(ts)}`
+  return `${dayMonthFmt().format(ts)}, ${timeFmt().format(ts)}`
 }
 
 /** Compact date for lists: time for today, day+month this year, full date otherwise. */
 export function formatListDate(ts: number, now = Date.now()): string {
   if (dayKey(ts) === dayKey(now)) return formatTime(ts)
-  if (yearFmt.format(ts) === yearFmt.format(now)) return dayMonthFmt.format(ts)
-  return fullDateFmt.format(ts)
+  if (yearFmt().format(ts) === yearFmt().format(now)) return dayMonthFmt().format(ts)
+  return fullDateFmt().format(ts)
 }
 
 export function formatDayLabel(key: string): string {
   const [y, m, d] = key.split('-').map(Number)
-  return dayMonthFmt.format(new Date(Date.UTC(y, m - 1, d, 12)))
+  return dayMonthFmt().format(new Date(Date.UTC(y, m - 1, d, 12)))
 }
 
 export function formatMoney(value: number): string {
-  return new Intl.NumberFormat('en-US', {
+  return new Intl.NumberFormat(currentLocale(), {
     style: 'currency',
     currency: 'USD',
     maximumFractionDigits: 0,

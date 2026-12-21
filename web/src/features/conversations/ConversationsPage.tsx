@@ -22,6 +22,7 @@ import { formatListDate } from '@/lib/format'
 import { displayPhone, phoneKey } from '@/lib/phone'
 import { cn } from '@/lib/utils'
 import { NewConversationDialog } from './NewConversationDialog'
+import { t } from '@/i18n'
 
 type StatusFilter = ConversationStatus | 'all'
 
@@ -67,11 +68,11 @@ export function ConversationsPage() {
     <div className="space-y-5">
       <PageHeader
         title="Conversations"
-        description={unreadCount > 0 ? `${unreadCount} unread` : 'All caught up'}
+        description={unreadCount > 0 ? t('{n} unread', { n: unreadCount }) : t('All caught up')}
         actions={
           <Button onClick={() => setDialogOpen(true)}>
             <Plus data-icon="inline-start" />
-            New conversation
+            {t('New conversation')}
           </Button>
         }
       />
@@ -81,10 +82,10 @@ export function ConversationsPage() {
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             className="pl-8"
-            placeholder="Search by name or phone"
+            placeholder={t('Search by name or phone')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            aria-label="Search conversations"
+            aria-label={t('Search conversations')}
           />
         </div>
         <SimpleSelect
@@ -92,17 +93,17 @@ export function ConversationsPage() {
           onValueChange={setStatus}
           options={FILTER_OPTIONS}
           className="w-full sm:w-52"
-          aria-label="Filter by status"
+          aria-label={t('Filter by status')}
         />
       </div>
 
       {rows.length === 0 ? (
         <EmptyState
-          title={conversations.length === 0 ? 'No conversations yet' : 'No conversations found'}
+          title={conversations.length === 0 ? t('No conversations yet') : t('No conversations found')}
           description={
             conversations.length === 0
-              ? 'Create the first conversation to let the AI assistant start working.'
-              : 'Try a different search or status filter.'
+              ? t('Create the first conversation to let the AI assistant start working.')
+              : t('Try a different search or status filter.')
           }
         />
       ) : (
@@ -110,11 +111,11 @@ export function ConversationsPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Customer</TableHead>
-                <TableHead className="hidden md:table-cell">Phone number</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead className="hidden lg:table-cell">Last message</TableHead>
-                <TableHead className="hidden text-right sm:table-cell">Date</TableHead>
+                <TableHead>{t('Customer')}</TableHead>
+                <TableHead className="hidden md:table-cell">{t('Phone number')}</TableHead>
+                <TableHead>{t('Status')}</TableHead>
+                <TableHead className="hidden lg:table-cell">{t('Last message')}</TableHead>
+                <TableHead className="hidden text-right sm:table-cell">{t('Date')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -138,8 +139,8 @@ export function ConversationsPage() {
                             onClick={(e) => e.stopPropagation()}
                             className={cn('block truncate hover:underline', unread ? 'font-semibold' : 'font-medium')}
                           >
-                            {customer?.name ?? 'Unknown customer'}
-                            {unread && <span className="sr-only"> (unread)</span>}
+                            {customer?.name ?? t('Unknown customer')}
+                            {unread && <span className="sr-only"> ({t('unread')})</span>}
                           </Link>
                           <span className="block truncate text-xs text-muted-foreground md:hidden">
                             {customer ? displayPhone(customer.phone) : ''}
@@ -159,7 +160,7 @@ export function ConversationsPage() {
                         unread ? 'font-medium text-foreground' : 'text-muted-foreground',
                       )}
                     >
-                      {last ? last.body : <span className="italic">No messages yet</span>}
+                      {last ? last.body : <span className="italic">{t('No messages yet')}</span>}
                     </TableCell>
                     <TableCell
                       className={cn(

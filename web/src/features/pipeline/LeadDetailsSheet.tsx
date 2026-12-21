@@ -17,19 +17,28 @@ import { formatDate, formatDateTime, formatMoney } from '@/lib/format'
 import { displayPhone } from '@/lib/phone'
 import { run } from '@/lib/errors'
 import { markLeadLost, moveLead, reopenLead } from '@/services/leads.service'
+import { t } from '@/i18n'
 
-const STAGE_OPTIONS = STAGES.map((s) => ({ value: s.id, label: s.label }))
+const STAGE_OPTIONS = STAGES.map((s) => ({
+  value: s.id,
+  get label() {
+    return s.label
+  },
+}))
 
 function describe(e: LeadEvent): string {
   switch (e.kind) {
     case 'created':
-      return 'Lead created'
+      return t('Lead created')
     case 'stage_changed':
-      return `Moved from ${e.fromStage ? STAGE_LABEL[e.fromStage] : '—'} to ${e.toStage ? STAGE_LABEL[e.toStage] : '—'}`
+      return t('Moved from {from} to {to}', {
+        from: e.fromStage ? STAGE_LABEL[e.fromStage] : '—',
+        to: e.toStage ? STAGE_LABEL[e.toStage] : '—',
+      })
     case 'marked_lost':
-      return 'Marked as lost'
+      return t('Marked as lost')
     case 'reopened':
-      return 'Returned to the pipeline'
+      return t('Returned to the pipeline')
   }
 }
 
@@ -53,13 +62,13 @@ export function LeadDetailsSheet({ leadId, onClose }: Props) {
         {lead && (
           <>
             <SheetHeader>
-              <SheetTitle>{customer?.name ?? 'Unknown customer'}</SheetTitle>
+              <SheetTitle>{customer?.name ?? t('Unknown customer')}</SheetTitle>
               <SheetDescription>{lead.description}</SheetDescription>
             </SheetHeader>
 
             <div className="space-y-5 p-4 pt-0">
               <dl className="grid grid-cols-[7rem_1fr] gap-x-3 gap-y-2 text-sm">
-                <dt className="text-muted-foreground">Stage</dt>
+                <dt className="text-muted-foreground">{t('Stage')}</dt>
                 <dd>
                   {lead.lost ? (
                     <StageBadge lead={lead} />
@@ -69,31 +78,31 @@ export function LeadDetailsSheet({ leadId, onClose }: Props) {
                       onValueChange={(s) => run(moveLead(lead.id, s))}
                       options={STAGE_OPTIONS}
                       className="w-full"
-                      aria-label="Pipeline stage"
+                      aria-label={t('Pipeline stage')}
                     />
                   )}
                 </dd>
-                <dt className="text-muted-foreground">Phone</dt>
+                <dt className="text-muted-foreground">{t('Phone')}</dt>
                 <dd>{customer ? displayPhone(customer.phone) : '—'}</dd>
-                <dt className="text-muted-foreground">Created</dt>
+                <dt className="text-muted-foreground">{t('Created')}</dt>
                 <dd>{formatDate(lead.createdAt)}</dd>
-                <dt className="text-muted-foreground">Value</dt>
-                <dd>{lead.value !== null ? formatMoney(lead.value) : 'Not set'}</dd>
+                <dt className="text-muted-foreground">{t('Value')}</dt>
+                <dd>{lead.value !== null ? formatMoney(lead.value) : t('Not set')}</dd>
               </dl>
 
               <div className="flex flex-wrap gap-2">
                 {customer && (
                   <Button render={<Link to={`/customers/${customer.id}`} />} variant="outline" size="sm">
-                    Customer
+                    {t('Customer')}
                   </Button>
                 )}
                 {lead.lost ? (
                   <Button size="sm" onClick={() => run(reopenLead(lead.id))}>
-                    Return to pipeline
+                    {t('Return to pipeline')}
                   </Button>
                 ) : (
                   <Button variant="destructive" size="sm" onClick={() => run(markLeadLost(lead.id))}>
-                    Mark as lost
+                    {t('Mark as lost')}
                   </Button>
                 )}
               </div>
@@ -101,9 +110,9 @@ export function LeadDetailsSheet({ leadId, onClose }: Props) {
               <Separator />
 
               <section className="space-y-2">
-                <h3 className="text-sm font-semibold">Related conversations</h3>
+                <h3 className="text-sm font-semibold">{t('Related conversations')}</h3>
                 {customerConversations.length === 0 && (
-                  <p className="text-sm text-muted-foreground">No conversations yet.</p>
+                  <p className="text-sm text-muted-foreground">{t('No conversations yet.')}</p>
                 )}
                 {customerConversations.map((c) => (
                   <Link
@@ -111,8 +120,8 @@ export function LeadDetailsSheet({ leadId, onClose }: Props) {
                     to={`/conversations/${c.id}`}
                     className="flex items-center justify-between rounded-lg border px-3 py-2 text-sm hover:bg-muted"
                   >
-                    <span>WhatsApp chat</span>
-                    <span className="text-muted-foreground">Open</span>
+                    <span>{t('WhatsApp chat')}</span>
+                    <span className="text-muted-foreground">{t('Open')}</span>
                   </Link>
                 ))}
               </section>
@@ -120,7 +129,7 @@ export function LeadDetailsSheet({ leadId, onClose }: Props) {
               <Separator />
 
               <section className="space-y-3">
-                <h3 className="text-sm font-semibold">Activity history</h3>
+                <h3 className="text-sm font-semibold">{t('Activity history')}</h3>
                 <ol className="space-y-3 border-l pl-4">
                   {history.map((e) => (
                     <li key={e.id} className="relative text-sm">

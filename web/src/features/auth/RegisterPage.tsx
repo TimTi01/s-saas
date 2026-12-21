@@ -6,9 +6,11 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { LanguageSwitch } from '@/components/layout/LanguageSwitch'
 import { APP_NAME } from '@/config'
 import { refresh, useStore } from '@/data/store'
 import { errorMessage } from '@/lib/errors'
+import { t } from '@/i18n'
 
 type Check = { state: 'checking' } | { state: 'ok' } | { state: 'bad'; reason: string }
 
@@ -25,11 +27,11 @@ export function RegisterPage() {
 
   useEffect(() => {
     if (!token) {
-      setCheck({ state: 'bad', reason: 'This page needs an invitation link.' })
+      setCheck({ state: 'bad', reason: t('This page needs an invitation link.') })
       return
     }
     api<{ valid: boolean; reason?: string }>('GET', `/auth/invite/${encodeURIComponent(token)}`)
-      .then((r) => setCheck(r.valid ? { state: 'ok' } : { state: 'bad', reason: r.reason ?? 'This invitation link is not valid.' }))
+      .then((r) => setCheck(r.valid ? { state: 'ok' } : { state: 'bad', reason: t(r.reason ?? 'This invitation link is not valid.') }))
       .catch((err) => setCheck({ state: 'bad', reason: errorMessage(err) }))
   }, [token])
 
@@ -49,7 +51,7 @@ export function RegisterPage() {
       await refresh(true)
       navigate('/settings', { replace: true })
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not create the account. Please try again.')
+      setError(err instanceof ApiError ? t(err.message) : t('Could not create the account. Please try again.'))
     } finally {
       setSubmitting(false)
     }
@@ -57,7 +59,7 @@ export function RegisterPage() {
 
   const field = (id: keyof typeof form, label: string, type = 'text', autoComplete?: string) => (
     <div className="space-y-1.5">
-      <Label htmlFor={`reg-${id}`}>{label}</Label>
+      <Label htmlFor={`reg-${id}`}>{t(label)}</Label>
       <Input id={`reg-${id}`} type={type} autoComplete={autoComplete} value={form[id]} onChange={set(id)} />
     </div>
   )
@@ -73,13 +75,13 @@ export function RegisterPage() {
         </div>
         <Card>
           <CardHeader>
-            <CardTitle>Create your account</CardTitle>
+            <CardTitle>{t('Create your account')}</CardTitle>
             <CardDescription>
-              {check.state === 'bad' ? check.reason : 'You were invited. Fill in the details to get started.'}
+              {check.state === 'bad' ? check.reason : t('You were invited. Fill in the details to get started.')}
             </CardDescription>
           </CardHeader>
           <CardContent>
-            {check.state === 'checking' && <Loader2 className="size-5 animate-spin text-muted-foreground" aria-label="Checking the link" />}
+            {check.state === 'checking' && <Loader2 className="size-5 animate-spin text-muted-foreground" aria-label={t('Checking the link')} />}
             {check.state === 'ok' && (
               <form onSubmit={submit} className="space-y-3" noValidate>
                 {field('companyName', 'Company name')}
@@ -94,12 +96,13 @@ export function RegisterPage() {
                 )}
                 <Button type="submit" className="w-full" size="lg" disabled={submitting}>
                   {submitting && <Loader2 className="animate-spin" data-icon="inline-start" />}
-                  Create account
+                  {t('Create account')}
                 </Button>
               </form>
             )}
           </CardContent>
         </Card>
+        <LanguageSwitch className="justify-center" />
       </div>
     </div>
   )

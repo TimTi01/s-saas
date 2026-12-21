@@ -11,6 +11,7 @@ import { CHANNEL_LABEL } from '@/data/constants'
 import { useRequiredTenant } from '@/hooks/useTenant'
 import { formatDate, formatListDate, formatMoney, initials } from '@/lib/format'
 import { displayPhone } from '@/lib/phone'
+import { t } from '@/i18n'
 
 export function CustomerPage() {
   const { id } = useParams()
@@ -20,11 +21,11 @@ export function CustomerPage() {
   if (!customer) {
     return (
       <EmptyState
-        title="Customer not found"
-        description="They may have been removed, or they belong to another company."
+        title={t('Customer not found')}
+        description={t('They may have been removed, or they belong to another company.')}
         action={
           <Button render={<Link to="/customers" />} variant="outline">
-            Back to customers
+            {t('Back to customers')}
           </Button>
         }
       />
@@ -41,7 +42,7 @@ export function CustomerPage() {
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-3">
-        <Button render={<Link to="/customers" />} variant="ghost" size="icon" aria-label="Back to customers">
+        <Button render={<Link to="/customers" />} variant="ghost" size="icon" aria-label={t('Back to customers')}>
           <ArrowLeft />
         </Button>
         <Avatar size="lg">
@@ -49,11 +50,11 @@ export function CustomerPage() {
         </Avatar>
         <div className="min-w-0">
           <h1 className="truncate text-2xl font-semibold tracking-tight">
-            {customer.name ?? 'Unknown customer'}
+            {customer.name ?? t('Unknown customer')}
           </h1>
           <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
             <Phone className="size-3.5" />
-            {displayPhone(customer.phone)} · customer since {formatDate(customer.createdAt)}
+            {displayPhone(customer.phone)} · {t('customer since')} {formatDate(customer.createdAt)}
           </p>
         </div>
       </div>
@@ -61,11 +62,11 @@ export function CustomerPage() {
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader>
-            <CardTitle>Conversations ({customerConversations.length})</CardTitle>
+            <CardTitle>{t('Conversations')} ({customerConversations.length})</CardTitle>
           </CardHeader>
           <CardContent className="space-y-1">
             {customerConversations.length === 0 && (
-              <p className="text-sm text-muted-foreground">No conversations yet.</p>
+              <p className="text-sm text-muted-foreground">{t('No conversations yet.')}</p>
             )}
             {customerConversations.map((c) => (
               <Link
@@ -85,10 +86,10 @@ export function CustomerPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Leads ({customerLeads.length})</CardTitle>
+            <CardTitle>{t('Leads')} ({customerLeads.length})</CardTitle>
           </CardHeader>
           <CardContent className="space-y-1">
-            {customerLeads.length === 0 && <p className="text-sm text-muted-foreground">No leads yet.</p>}
+            {customerLeads.length === 0 && <p className="text-sm text-muted-foreground">{t('No leads yet.')}</p>}
             {customerLeads.map((l) => (
               <Link
                 key={l.id}

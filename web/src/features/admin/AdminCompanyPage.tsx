@@ -21,6 +21,7 @@ import { displayPhone } from '@/lib/phone'
 import type { AnalyticsData } from '@/services/analytics.service'
 import { formatTokens } from './AdminCompaniesPage'
 import { useApi } from './useApi'
+import { t } from '@/i18n'
 
 interface CompanyDetail {
   id: string
@@ -68,23 +69,23 @@ export function AdminCompanyPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title={data?.name ?? 'Company'}
+        title={data?.name ?? t('Company')}
         description="Administrator view. Chats are read-only and every opening is written to the audit log."
         actions={
           <Button render={<Link to="/admin" />} variant="outline">
-            <ArrowLeft /> All clients
+            <ArrowLeft /> {t('All clients')}
           </Button>
         }
       />
-      {loading && !data && <Loader2 className="size-5 animate-spin text-muted-foreground" aria-label="Loading" />}
+      {loading && !data && <Loader2 className="size-5 animate-spin text-muted-foreground" aria-label={t('Loading')} />}
       {error && <p className="text-sm text-destructive">{error}</p>}
       {data && (
         <Tabs defaultValue="overview">
           <TabsList>
-            <TabsTrigger value="overview">Overview</TabsTrigger>
-            <TabsTrigger value="analytics">Analytics</TabsTrigger>
-            <TabsTrigger value="chats">Chats</TabsTrigger>
-            <TabsTrigger value="info">Company information</TabsTrigger>
+            <TabsTrigger value="overview">{t('Overview')}</TabsTrigger>
+            <TabsTrigger value="analytics">{t('Analytics')}</TabsTrigger>
+            <TabsTrigger value="chats">{t('Chats')}</TabsTrigger>
+            <TabsTrigger value="info">{t('Company information')}</TabsTrigger>
           </TabsList>
           <TabsContent value="overview">
             <Overview data={data} />
@@ -120,41 +121,41 @@ function Overview({ data }: { data: CompanyDetail }) {
         </CardHeader>
         <CardContent className="space-y-1 text-sm">
           {data.whatsapp.error ? (
-            <p className="text-destructive">The WhatsApp service did not answer.</p>
+            <p className="text-destructive">{t('The WhatsApp service did not answer.')}</p>
           ) : (
             <>
               <p>
-                Status: <Badge variant={data.whatsapp.status === 'WORKING' ? 'default' : 'secondary'}>{data.whatsapp.status ?? 'unknown'}</Badge>
+                {t('Status')}: <Badge variant={data.whatsapp.status === 'WORKING' ? 'default' : 'secondary'}>{data.whatsapp.status ?? t('unknown')}</Badge>
               </p>
-              {data.whatsapp.phone && <p>Number: {displayPhone(`+${data.whatsapp.phone}`)}</p>}
+              {data.whatsapp.phone && <p>{t('Number')}: {displayPhone(`+${data.whatsapp.phone}`)}</p>}
             </>
           )}
-          <p className="pt-2 text-muted-foreground">Open leads: {data.leads}</p>
+          <p className="pt-2 text-muted-foreground">{t('Open leads')}: {data.leads}</p>
         </CardContent>
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle>AI usage (last 30 days)</CardTitle>
+          <CardTitle>{t('AI usage (last 30 days)')}</CardTitle>
           <CardDescription>
-            Money and charts: <Link to="/admin/costs" className="underline">AI costs</Link>.
+            {t('Money and charts:')} <Link to="/admin/costs" className="underline">{t('AI costs')}</Link>.
           </CardDescription>
         </CardHeader>
         <CardContent className="text-sm">
-          {total.requests} requests, {formatTokens(total.tokens)} tokens
+          {total.requests} {t('requests')}, {formatTokens(total.tokens)} {t('tokens')}
         </CardContent>
       </Card>
       <Card className="lg:col-span-2">
         <CardHeader>
-          <CardTitle>Users</CardTitle>
+          <CardTitle>{t('Users')}</CardTitle>
         </CardHeader>
         <CardContent className="overflow-x-auto p-0">
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead>Username</TableHead>
-                <TableHead>Email</TableHead>
-                <TableHead>Role</TableHead>
+                <TableHead>{t('Name')}</TableHead>
+                <TableHead>{t('Username')}</TableHead>
+                <TableHead>{t('Email')}</TableHead>
+                <TableHead>{t('Role')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -181,13 +182,13 @@ function Analytics({ companyId }: { companyId: string }) {
   const { data, error, loading } = useApi<AnalyticsData>(`/admin/companies/${companyId}/analytics`)
   return (
     <div>
-      {loading && !data && <Loader2 className="size-5 animate-spin text-muted-foreground" aria-label="Loading" />}
+      {loading && !data && <Loader2 className="size-5 animate-spin text-muted-foreground" aria-label={t('Loading')} />}
       {error && <p className="text-sm text-destructive">{error}</p>}
       {data && (
         <AnalyticsView
           tenant={data}
           title={null}
-          description="The same numbers the client sees on their Analytics page. Days follow the company time zone."
+          description="The same numbers the client sees on their Analytics page. Days follow {tz} time."
         />
       )}
     </div>
@@ -203,9 +204,9 @@ function Chats({ companyId }: { companyId: string }) {
     return (
       <div className="space-y-3">
         <Button variant="outline" onClick={() => setOpenId(null)}>
-          <ArrowLeft /> Back to the list
+          <ArrowLeft /> {t('Back to the list')}
         </Button>
-        {chat.loading && !chat.data && <Loader2 className="size-5 animate-spin text-muted-foreground" aria-label="Loading" />}
+        {chat.loading && !chat.data && <Loader2 className="size-5 animate-spin text-muted-foreground" aria-label={t('Loading')} />}
         {chat.error && <p className="text-sm text-destructive">{chat.error}</p>}
         {chat.data && (
           <Card>
@@ -213,11 +214,11 @@ function Chats({ companyId }: { companyId: string }) {
               <CardTitle className="flex flex-wrap items-center gap-2">
                 {chat.data.customer.name ?? displayPhone(chat.data.customer.phone)}
                 <Badge variant="secondary">{chat.data.status}</Badge>
-                <Badge variant="outline">{chat.data.controlMode === 'ai' ? 'AI in control' : 'Manager in control'}</Badge>
+                <Badge variant="outline">{chat.data.controlMode === 'ai' ? t('AI in control') : t('Manager in control')}</Badge>
               </CardTitle>
               <CardDescription className="flex items-center gap-1">
-                <Eye className="size-3.5" /> Read-only. {displayPhone(chat.data.customer.phone)}
-                {chat.data.initialContext ? ` · Note for the AI: ${chat.data.initialContext}` : ''}
+                <Eye className="size-3.5" /> {t('Read-only.')} {displayPhone(chat.data.customer.phone)}
+                {chat.data.initialContext ? ` · ${t('Note for the AI')}: ${chat.data.initialContext}` : ''}
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
@@ -240,18 +241,18 @@ function Chats({ companyId }: { companyId: string }) {
   return (
     <Card>
       <CardContent className="overflow-x-auto p-0">
-        {list.loading && !list.data && <Loader2 className="m-4 size-5 animate-spin text-muted-foreground" aria-label="Loading" />}
+        {list.loading && !list.data && <Loader2 className="m-4 size-5 animate-spin text-muted-foreground" aria-label={t('Loading')} />}
         {list.error && <p className="p-4 text-sm text-destructive">{list.error}</p>}
-        {list.data && list.data.length === 0 && <p className="p-4 text-sm text-muted-foreground">No chats yet.</p>}
+        {list.data && list.data.length === 0 && <p className="p-4 text-sm text-muted-foreground">{t('No chats yet.')}</p>}
         {list.data && list.data.length > 0 && (
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Customer</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Last message</TableHead>
-                <TableHead className="text-right">Messages</TableHead>
-                <TableHead>When</TableHead>
+                <TableHead>{t('Customer')}</TableHead>
+                <TableHead>{t('Status')}</TableHead>
+                <TableHead>{t('Last message')}</TableHead>
+                <TableHead className="text-right">{t('Messages')}</TableHead>
+                <TableHead>{t('When')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -288,7 +289,7 @@ function Info({ data, onSaved }: { data: CompanyDetail; onSaved: () => void }) {
     setSaving(true)
     try {
       await api('PUT', `/admin/companies/${data.id}/info`, { companyName: name, knowledge: text })
-      toast.success('Saved. The AI uses it from its next reply.')
+      toast.success(t('Saved. The AI uses it from its next reply.'))
       onSaved()
     } catch (err) {
       reportError(err)
@@ -300,32 +301,30 @@ function Info({ data, onSaved }: { data: CompanyDetail; onSaved: () => void }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>What the AI knows about this company</CardTitle>
+        <CardTitle>{t('What the AI knows about this company')}</CardTitle>
         <CardDescription>
-          Free text. Write what a new sales manager would need: what the company sells, prices and what affects
-          them, payment, delivery, warranty, working hours, contacts, answers to common questions, the tone to use
-          and what must never be promised. The customer of the service cannot see or change this text.
+          {t('Free text. Write what a new sales manager would need: what the company sells, prices and what affects them, payment, delivery, warranty, working hours, contacts, answers to common questions, the tone to use and what must never be promised. The customer of the service cannot see or change this text.')}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="space-y-1.5">
-          <Label htmlFor="company-name">Company name (the AI introduces itself with it)</Label>
+          <Label htmlFor="company-name">{t('Company name (the AI introduces itself with it)')}</Label>
           <Input id="company-name" value={name} onChange={(e) => setName(e.target.value)} />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="knowledge">Company information</Label>
+          <Label htmlFor="knowledge">{t('Company information')}</Label>
           <Textarea
             id="knowledge"
             rows={22}
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder={'Example:\nWe sell and install plastic windows in Phuket.\nPrice: from 120 USD per m². The exact price depends on size and glass. A manager prepares the quote.\nPayment: 50% deposit, the rest after installation.\nNever promise dates; installation takes 2-4 weeks after the measurement.'}
+            placeholder={t('Example:\nWe sell and install plastic windows in Phuket.\nPrice: from 120 USD per m². The exact price depends on size and glass. A manager prepares the quote.\nPayment: 50% deposit, the rest after installation.\nNever promise dates; installation takes 2-4 weeks after the measurement.')}
           />
-          <p className="text-xs text-muted-foreground">{text.length.toLocaleString()} / 60,000 characters</p>
+          <p className="text-xs text-muted-foreground">{text.length.toLocaleString()} / 60,000 {t('characters')}</p>
         </div>
         <Button onClick={save} disabled={!dirty || saving || !name.trim()}>
           {saving && <Loader2 className="animate-spin" data-icon="inline-start" />}
-          Save
+          {t('Save')}
         </Button>
       </CardContent>
     </Card>

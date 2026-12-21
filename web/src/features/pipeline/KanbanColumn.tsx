@@ -3,6 +3,7 @@ import type { Customer, Lead, StageId } from '@/data/types'
 import { formatMoney } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { LeadCard } from './LeadCard'
+import { t } from '@/i18n'
 
 interface Props {
   stage: { id: StageId; label: string }
@@ -17,7 +18,7 @@ export function KanbanColumn({ stage, leads, customers, onOpen }: Props) {
 
   return (
     <section
-      aria-label={`${stage.label}, ${leads.length} leads`}
+      aria-label={`${stage.label}, ${leads.length}`}
       className="flex w-72 shrink-0 snap-start flex-col rounded-xl bg-muted/50 sm:w-auto sm:min-w-0 sm:flex-1"
     >
       <header className="flex items-center justify-between gap-2 px-3 pt-3 pb-2">
@@ -47,7 +48,7 @@ export function KanbanColumn({ stage, leads, customers, onOpen }: Props) {
         ))}
         {leads.length === 0 && (
           <p className="grid flex-1 place-items-center py-6 text-xs text-muted-foreground">
-            Drop a lead here
+            {t('Drop a lead here')}
           </p>
         )}
       </div>

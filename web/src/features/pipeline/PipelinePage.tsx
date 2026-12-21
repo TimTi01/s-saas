@@ -25,6 +25,7 @@ import { KanbanColumn } from './KanbanColumn'
 import { LeadCard, LeadCardView } from './LeadCard'
 import { LeadDetailsSheet } from './LeadDetailsSheet'
 import { NewLeadDialog } from './NewLeadDialog'
+import { t } from '@/i18n'
 
 export function PipelinePage() {
   const { leads, customers } = useRequiredTenant()
@@ -84,11 +85,11 @@ export function PipelinePage() {
     <div className="space-y-5">
       <PageHeader
         title="Sales Pipeline"
-        description={`${active.length} active lead${active.length === 1 ? '' : 's'}. Drag a card to another column to change its stage.`}
+        description={`${t('{n} active', { n: active.length })}. ${t('Drag a card to another column to change its stage.')}`}
         actions={
           <Button onClick={() => setDialogOpen(true)}>
             <Plus data-icon="inline-start" />
-            New lead
+            {t('New lead')}
           </Button>
         }
       />
@@ -126,13 +127,13 @@ export function PipelinePage() {
 
       <div className="flex items-center gap-2">
         <Switch id="show-lost" checked={showLost} onCheckedChange={setShowLost} />
-        <Label htmlFor="show-lost">Show lost leads ({lost.length})</Label>
+        <Label htmlFor="show-lost">{t('Show lost leads')} ({lost.length})</Label>
       </div>
 
       {showLost && (
-        <section aria-label="Lost leads" className="space-y-2">
+        <section aria-label={t('Lost leads')} className="space-y-2">
           {lost.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No lost leads.</p>
+            <p className="text-sm text-muted-foreground">{t('No lost leads.')}</p>
           ) : (
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {lost.map((lead) => (

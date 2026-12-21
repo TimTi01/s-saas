@@ -1,3 +1,5 @@
+import { t } from '@/i18n'
+
 /** Digits only. Used to detect duplicate customers regardless of formatting. */
 export function phoneKey(phone: string): string {
   return phone.replace(/\D/g, '')
@@ -6,12 +8,12 @@ export function phoneKey(phone: string): string {
 /** Returns an error message, or null if the number looks valid. */
 export function validatePhone(phone: string): string | null {
   const trimmed = phone.trim()
-  if (!trimmed) return 'Phone number is required.'
+  if (!trimmed) return t('Phone number is required.')
   if (!/^\+?[\d\s\-().]+$/.test(trimmed)) {
-    return 'Use digits only, with an optional leading + (e.g. +61 412 345 678).'
+    return t('Use digits only, with an optional leading + (e.g. +61 412 345 678).')
   }
   const digits = phoneKey(trimmed).length
-  if (digits < 7 || digits > 15) return 'Phone number must have 7 to 15 digits.'
+  if (digits < 7 || digits > 15) return t('Phone number must have 7 to 15 digits.')
   return null
 }
 

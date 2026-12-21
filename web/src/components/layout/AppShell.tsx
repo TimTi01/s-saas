@@ -8,6 +8,7 @@ import { APP_NAME } from '@/config'
 import { NotificationBell } from './NotificationBell'
 import { SidebarContent } from './Sidebar'
 import { SystemBanner } from './SystemBanner'
+import { t } from '@/i18n'
 
 export function AppShell() {
   const [menuOpen, setMenuOpen] = useState(false)
@@ -20,7 +21,7 @@ export function AppShell() {
       </aside>
 
       <header className="sticky top-0 z-20 flex h-14 items-center gap-2 border-b bg-background/90 px-3 backdrop-blur md:hidden">
-        <Button variant="ghost" size="icon" onClick={() => setMenuOpen(true)} aria-label="Open menu">
+        <Button variant="ghost" size="icon" onClick={() => setMenuOpen(true)} aria-label={t('Open menu')}>
           <Menu />
         </Button>
         <span className="text-sm font-semibold">{APP_NAME}</span>
@@ -33,8 +34,8 @@ export function AppShell() {
 
       <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
         <SheetContent side="left" className="w-72 p-0" showCloseButton={false}>
-          <SheetTitle className="sr-only">Navigation</SheetTitle>
-          <SheetDescription className="sr-only">Main navigation menu</SheetDescription>
+          <SheetTitle className="sr-only">{t('Navigation')}</SheetTitle>
+          <SheetDescription className="sr-only">{t('Main navigation menu')}</SheetDescription>
           <SidebarContent onNavigate={() => setMenuOpen(false)} />
         </SheetContent>
       </Sheet>

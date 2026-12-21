@@ -1,6 +1,7 @@
 import { api, ApiError } from '@/api/client'
 import { patchSnapshot, refresh } from '@/data/store'
 import type { Channel, ControlMode, ConversationStatus, ID } from '@/data/types'
+import { t } from '@/i18n'
 
 export type CreateConversationResult =
   | { ok: true; conversationId: ID; customerReused: boolean }
@@ -89,10 +90,10 @@ export async function sendManagerAttachment(id: ID, file: File, caption: string)
       body: file,
     })
   } catch {
-    throw new ApiError('Cannot reach the server. Check your connection.', 0, null)
+    throw new ApiError(t('Cannot reach the server. Check your connection.'), 0, null)
   }
   if (!res.ok) {
-    let message = res.status === 413 ? 'The file is larger than 16 MB.' : `Could not send the file (${res.status}).`
+    let message = res.status === 413 ? t('The file is larger than 16 MB.') : t('Could not send the file ({n}).', { n: res.status })
     try {
       const data = (await res.json()) as { message?: unknown }
       if (typeof data.message === 'string') message = data.message

@@ -20,6 +20,7 @@ import { useRequiredTenant } from '@/hooks/useTenant'
 import { addDaysToKey, dayKey } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { computeKpis, computeSeries, type AnalyticsData } from '@/services/analytics.service'
+import { t } from '@/i18n'
 
 type Preset = '1' | '7' | '30' | '90' | 'custom'
 
@@ -42,7 +43,7 @@ export function AnalyticsPage() {
 export function AnalyticsView({
   tenant,
   title = 'Analytics',
-  description = `Calculated from your current data. Days follow ${COMPANY_TIMEZONE} time.`,
+  description = 'Calculated from your current data. Days follow {tz} time.',
 }: {
   tenant: AnalyticsData
   title?: string | null
@@ -56,9 +57,9 @@ export function AnalyticsView({
   const kpis = useMemo(() => computeKpis(tenant), [tenant])
 
   const rangeError = useMemo(() => {
-    if (!from || !to) return 'Choose both dates.'
-    if (from > to) return 'The start date must be on or before the end date.'
-    if (addDaysToKey(from, MAX_RANGE_DAYS) < to) return `Choose a period of up to ${MAX_RANGE_DAYS} days.`
+    if (!from || !to) return t('Choose both dates.')
+    if (from > to) return t('The start date must be on or before the end date.')
+    if (addDaysToKey(from, MAX_RANGE_DAYS) < to) return t('Choose a period of up to {n} days.', { n: MAX_RANGE_DAYS })
     return null
   }, [from, to])
 
@@ -85,48 +86,48 @@ export function AnalyticsView({
   return (
     <div className="space-y-6">
       {title ? (
-        <PageHeader title={title} description={description} />
+        <PageHeader title={title} description={t(description, { tz: COMPANY_TIMEZONE })} />
       ) : (
-        <p className="text-sm text-muted-foreground">{description}</p>
+        <p className="text-sm text-muted-foreground">{t(description, { tz: COMPANY_TIMEZONE })}</p>
       )}
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi
           icon={<UsersRound />}
-          label="Customers in progress"
+          label={t('Customers in progress')}
           value={kpis.inProgress}
-          note="Customers with an open lead before the Sale stage"
+          note={t('Customers with an open lead before the Sale stage')}
         />
         <Kpi
           icon={<MessageCirclePlus />}
-          label="New conversations"
+          label={t('New conversations')}
           value={kpis.newConversationsToday}
-          note="Started today"
+          note={t('Started today')}
         />
         <Kpi
           icon={<Target />}
-          label="Leads created today"
+          label={t('Leads created today')}
           value={kpis.leadsToday}
-          note="Added to the pipeline today"
+          note={t('Added to the pipeline today')}
         />
         <Kpi
           icon={<CircleDollarSign />}
-          label="Completed sales"
+          label={t('Completed sales')}
           value={kpis.salesLast30Days}
-          note="Leads moved to Sale in the last 30 days"
+          note={t('Leads moved to Sale in the last 30 days')}
         />
       </div>
 
       <Card>
         <CardHeader className="gap-4">
           <div>
-            <CardTitle>Activity</CardTitle>
+            <CardTitle>{t('Activity')}</CardTitle>
             <CardDescription>
-              New conversations, new leads and completed sales per day.
+              {t('New conversations, new leads and completed sales per day.')}
             </CardDescription>
           </div>
           <div className="flex flex-col gap-3 lg:flex-row lg:items-end">
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Quick periods">
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('Quick periods')}>
               {PRESETS.map((p) => (
                 <Button
                   key={p.id}
@@ -135,13 +136,13 @@ export function AnalyticsView({
                   onClick={() => applyPreset(p.id)}
                   aria-pressed={preset === p.id}
                 >
-                  {p.label}
+                  {t(p.label)}
                 </Button>
               ))}
             </div>
             <div className="flex flex-wrap items-end gap-2">
               <div className="space-y-1">
-                <Label htmlFor="range-from" className="text-xs">From</Label>
+                <Label htmlFor="range-from" className="text-xs">{t('From')}</Label>
                 <Input
                   id="range-from"
                   type="date"
@@ -155,7 +156,7 @@ export function AnalyticsView({
                 />
               </div>
               <div className="space-y-1">
-                <Label htmlFor="range-to" className="text-xs">To</Label>
+                <Label htmlFor="range-to" className="text-xs">{t('To')}</Label>
                 <Input
                   id="range-to"
                   type="date"
@@ -177,7 +178,7 @@ export function AnalyticsView({
                   setTo(today)
                 }}
               >
-                Pick one day
+                {t('Pick one day')}
               </Button>
             </div>
           </div>
@@ -190,11 +191,11 @@ export function AnalyticsView({
         <CardContent>
           {rangeError ? (
             <div className="grid h-72 place-items-center text-sm text-muted-foreground">
-              Fix the period above to see the chart.
+              {t('Fix the period above to see the chart.')}
             </div>
           ) : (
             <>
-              <div className="h-72 w-full sm:h-80" role="img" aria-label="Line chart of daily activity">
+              <div className="h-72 w-full sm:h-80" role="img" aria-label={t('Line chart of daily activity')}>
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={series} margin={{ top: 8, right: 8, bottom: 0, left: -20 }}>
                     <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
@@ -225,7 +226,7 @@ export function AnalyticsView({
                     <Line
                       type="monotone"
                       dataKey="conversations"
-                      name="New conversations"
+                      name={t('New conversations')}
                       stroke="var(--chart-1)"
                       strokeWidth={2}
                       dot={series.length <= 31}
@@ -234,7 +235,7 @@ export function AnalyticsView({
                     <Line
                       type="monotone"
                       dataKey="leads"
-                      name="New leads"
+                      name={t('New leads')}
                       stroke="var(--chart-2)"
                       strokeWidth={2}
                       dot={series.length <= 31}
@@ -243,7 +244,7 @@ export function AnalyticsView({
                     <Line
                       type="monotone"
                       dataKey="sales"
-                      name="Sales"
+                      name={t('Sales')}
                       stroke="var(--chart-3)"
                       strokeWidth={2}
                       dot={series.length <= 31}
@@ -253,9 +254,9 @@ export function AnalyticsView({
                 </ResponsiveContainer>
               </div>
               <p className="mt-3 text-sm text-muted-foreground">
-                In this period: <strong className="text-foreground">{totals.conversations}</strong> new
-                conversations, <strong className="text-foreground">{totals.leads}</strong> new leads,{' '}
-                <strong className="text-foreground">{totals.sales}</strong> sales.
+                {t('In this period:')} <strong className="text-foreground">{totals.conversations}</strong>{' '}
+                {t('new conversations,')} <strong className="text-foreground">{totals.leads}</strong>{' '}
+                {t('new leads,')} <strong className="text-foreground">{totals.sales}</strong> {t('sales.')}
               </p>
             </>
           )}

@@ -13,6 +13,7 @@ import { useRequiredTenant } from '@/hooks/useTenant'
 import { reportError, run } from '@/lib/errors'
 import { dayKey, formatDate, formatTime, initials } from '@/lib/format'
 import { displayPhone } from '@/lib/phone'
+import { plural, t, translateStored } from '@/i18n'
 import { cn } from '@/lib/utils'
 import {
   markRead,
@@ -22,13 +23,18 @@ import {
   setStatus,
 } from '@/services/conversations.service'
 
-const STATUS_OPTIONS = CONVERSATION_STATUSES.map((s) => ({ value: s.id, label: s.label }))
+const STATUS_OPTIONS = CONVERSATION_STATUSES.map((s) => ({
+  value: s.id,
+  get label() {
+    return s.label
+  },
+}))
 
-const SENDER_LABEL: Record<Message['sender'], string> = {
-  customer: 'Customer',
-  ai: 'AI assistant',
-  manager: 'Manager',
-  system: 'System',
+const SENDER_LABEL: Record<Message['sender'], () => string> = {
+  customer: () => t('Customer'),
+  ai: () => t('AI assistant'),
+  manager: () => t('Manager'),
+  system: () => t('System'),
 }
 
 export function ConversationPage() {
@@ -59,11 +65,11 @@ export function ConversationPage() {
   if (!conversation || !customer || !id) {
     return (
       <EmptyState
-        title="Conversation not found"
-        description="It may have been removed, or it belongs to another company."
+        title={t('Conversation not found')}
+        description={t('It may have been removed, or it belongs to another company.')}
         action={
           <Button render={<Link to="/conversations" />} variant="outline">
-            Back to conversations
+            {t('Back to conversations')}
           </Button>
         }
       />
@@ -88,7 +94,7 @@ export function ConversationPage() {
   async function attach(file: File | undefined) {
     if (!file) return
     if (file.size > 16 * 1024 * 1024) {
-      reportError(new Error('The file is larger than 16 MB.'))
+      reportError(new Error(t('The file is larger than 16 MB.')))
       return
     }
     setUploading(true)
@@ -119,7 +125,7 @@ export function ConversationPage() {
           render={<Link to="/conversations" />}
           variant="ghost"
           size="icon"
-          aria-label="Back to conversations"
+          aria-label={t('Back to conversations')}
         >
           <ArrowLeft />
         </Button>
@@ -135,7 +141,7 @@ export function ConversationPage() {
             <Badge variant="outline">{CHANNEL_LABEL[conversation.channel]}</Badge>
             {relatedLeads.length > 0 && (
               <Link to="/pipeline" className="hover:underline">
-                {relatedLeads.length} lead{relatedLeads.length > 1 ? 's' : ''}
+                {relatedLeads.length} {plural(relatedLeads.length, ['lead', 'leads'], ['лид', 'лида', 'лидов'])}
               </Link>
             )}
           </p>
@@ -146,14 +152,14 @@ export function ConversationPage() {
             onValueChange={(s) => run(setStatus(conversation.id, s))}
             options={STATUS_OPTIONS}
             className="min-w-0 flex-1 sm:w-48 sm:flex-none"
-            aria-label="Conversation status"
+            aria-label={t('Conversation status')}
           />
           <Button
             variant={managerInControl ? 'default' : 'outline'}
             onClick={() => run(setControl(conversation.id, managerInControl ? 'ai' : 'manager'))}
           >
             {managerInControl ? <Bot data-icon="inline-start" /> : <UserRound data-icon="inline-start" />}
-            {managerInControl ? 'Hand back to AI' : 'Take over'}
+            {managerInControl ? t('Hand back to AI') : t('Take over')}
           </Button>
         </div>
       </div>
@@ -170,8 +176,8 @@ export function ConversationPage() {
       >
         {managerInControl ? <UserRound className="size-3.5" /> : <Bot className="size-3.5" />}
         {managerInControl
-          ? 'Manager is in control. The AI will not reply.'
-          : 'AI assistant is in control and replies automatically.'}
+          ? t('Manager is in control. The AI will not reply.')
+          : t('AI assistant is in control and replies automatically.')}
       </div>
 
       {/* Internal context */}
@@ -179,18 +185,18 @@ export function ConversationPage() {
         <details className="group border-b bg-muted/40 px-4 py-2 text-sm">
           <summary className="flex cursor-pointer list-none items-center gap-1.5 font-medium select-none">
             <ChevronDown className="size-4 transition-transform group-open:rotate-180" />
-            Internal context for the AI
-            <span className="text-xs font-normal text-muted-foreground">· not visible to the customer</span>
+            {t('Internal context for the AI')}
+            <span className="text-xs font-normal text-muted-foreground">· {t('not visible to the customer')}</span>
           </summary>
           <p className="mt-2 whitespace-pre-wrap text-muted-foreground">{conversation.initialContext}</p>
         </details>
       )}
 
       {/* Messages */}
-      <div ref={scroller} className="flex-1 space-y-3 overflow-y-auto p-4" aria-label="Message history">
+      <div ref={scroller} className="flex-1 space-y-3 overflow-y-auto p-4" aria-label={t('Message history')}>
         {thread.length === 0 ? (
           <p className="py-10 text-center text-sm text-muted-foreground">
-            No messages yet. The AI assistant will continue from the context above.
+            {t('No messages yet. The AI assistant will continue from the context above.')}
           </p>
         ) : (
           thread.map((m, i) => {
@@ -222,8 +228,8 @@ export function ConversationPage() {
               size="icon-lg"
               onClick={() => fileInput.current?.click()}
               disabled={uploading}
-              aria-label="Attach a file"
-              title="Attach a photo, video or file (max 16 MB). Text in the box becomes the caption."
+              aria-label={t('Attach a file')}
+              title={t('Attach a photo, video or file (max 16 MB). Text in the box becomes the caption.')}
             >
               <Paperclip />
             </Button>
@@ -232,18 +238,18 @@ export function ConversationPage() {
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={onKeyDown}
-              placeholder="Write a message… (Enter to send, Shift+Enter for a new line)"
-              aria-label="Message"
+              placeholder={t('Write a message… (Enter to send, Shift+Enter for a new line)')}
+              aria-label={t('Message')}
               className="min-h-0 resize-none"
             />
-            <Button size="icon-lg" onClick={send} disabled={!draft.trim()} aria-label="Send message">
+            <Button size="icon-lg" onClick={send} disabled={!draft.trim()} aria-label={t('Send message')}>
               <Send />
             </Button>
           </div>
         ) : (
           <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
-            The AI assistant is handling this chat. Press <strong>Take over</strong> to write to the
-            customer yourself.
+            {t('The AI assistant is handling this chat. Press')} <strong>{t('Take over')}</strong>{' '}
+            {t('to write to the customer yourself.')}
           </p>
         )}
 
@@ -256,7 +262,7 @@ export function MessageBubble({ message }: { message: Message }) {
   if (message.sender === 'system') {
     return (
       <p className="text-center text-xs text-muted-foreground italic">
-        {message.body} · {formatTime(message.createdAt)}
+        {translateStored(message.body)} · {formatTime(message.createdAt)}
       </p>
     )
   }
@@ -266,8 +272,8 @@ export function MessageBubble({ message }: { message: Message }) {
       <div className={cn('max-w-[85%] sm:max-w-[70%]', !fromCustomer && 'text-right')}>
         <p className="mb-0.5 flex items-center gap-1 text-xs text-muted-foreground" style={{ justifyContent: fromCustomer ? 'flex-start' : 'flex-end' }}>
           {message.sender === 'ai' && <Bot className="size-3" />}
-          {SENDER_LABEL[message.sender]}
-          {message.followUp ? ' · follow-up' : ''} · {formatTime(message.createdAt)}
+          {SENDER_LABEL[message.sender]()}
+          {message.followUp ? ` · ${t('follow-up')}` : ''} · {formatTime(message.createdAt)}
         </p>
         <div
           className={cn(
@@ -278,11 +284,16 @@ export function MessageBubble({ message }: { message: Message }) {
           )}
         >
           {message.media && <MediaView message={message} />}
-          {(!message.media || !/^\[[^\]]+\]$/.test(message.body)) && message.body}
+          {(!message.media || !/^\[[^\]]+\]$/.test(message.body)) && translateStoredLabel(message.body)}
         </div>
       </div>
     </div>
   )
+}
+
+/** Only the bracket labels the server writes for media are translated; customer text stays untouched. */
+function translateStoredLabel(body: string): string {
+  return /^\[[^\]]+\]$/.test(body) ? translateStored(body) : body
 }
 
 function MediaView({ message }: { message: Message }) {
@@ -292,7 +303,7 @@ function MediaView({ message }: { message: Message }) {
   if (media.kind === 'image') {
     return (
       <a href={src} target="_blank" rel="noreferrer" className="mb-1 block">
-        <img src={src} alt="Photo from the customer" loading="lazy" className="max-h-72 rounded-lg" />
+        <img src={src} alt={t('Photo from the customer')} loading="lazy" className="max-h-72 rounded-lg" />
       </a>
     )
   }
@@ -304,7 +315,7 @@ function MediaView({ message }: { message: Message }) {
   }
   return (
     <a href={src} className="mb-1 flex items-center gap-1 underline" download={media.filename ?? true}>
-      {media.filename ?? 'Download file'}
+      {media.filename ?? t('Download file')}
     </a>
   )
 }

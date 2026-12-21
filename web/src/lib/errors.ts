@@ -1,8 +1,9 @@
 import { toast } from 'sonner'
 import { ApiError } from '@/api/client'
+import { t } from '@/i18n'
 
 export function errorMessage(err: unknown): string {
-  return err instanceof ApiError ? err.message : 'Something went wrong. Please try again.'
+  return err instanceof ApiError ? t(err.message) : t('Something went wrong. Please try again.')
 }
 
 export function reportError(err: unknown): void {

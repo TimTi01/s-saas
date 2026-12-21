@@ -75,6 +75,14 @@ cd web && npm install && npm run dev             # Vite proxies /api to :4000
 
 Checks: `npx tsc --noEmit` in `server/`, `npx tsc -b` in `web/`.
 
+## Languages (EN / RU)
+
+The interface can be switched between English and Russian with the **EN | RU** toggle (bottom of the sidebar, and on the login and sign-up pages). The choice is remembered in the browser; English is the default.
+
+How it works: every UI text in the code is written in English inside `t('...')` (from `web/src/i18n`). Russian versions live in `web/src/i18n/ru.ts`, keyed by the English text. A text without a Russian version simply stays in English. To add a text, write it with `t('Your text')` and add a line to `ru.ts`; `{name}` placeholders are filled from the second argument.
+
+Not translated on purpose: messages written by customers, the AI and managers (they stay as written), and the company information the administrator types.
+
 ## API overview
 
 `POST /api/auth/login|logout`, `GET /api/auth/me`, `GET /api/snapshot` (all tenant data, polled every few seconds), `POST /api/conversations`, `POST /api/conversations/:id/messages|read`, `PUT /api/conversations/:id/status|control`, `POST /api/leads`, `PUT /api/leads/:id/stage`, `POST /api/leads/:id/lost|reopen`, `PUT /api/settings`, `GET /api/system/status`, `GET /api/health`, `POST /api/webhooks/waha` (HMAC-signed, public).

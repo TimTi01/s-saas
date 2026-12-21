@@ -15,6 +15,7 @@ import { Textarea } from '@/components/ui/textarea'
 import { reportError } from '@/lib/errors'
 import { validatePhone } from '@/lib/phone'
 import { createLead } from '@/services/leads.service'
+import { t } from '@/i18n'
 
 interface Props {
   open: boolean
@@ -50,13 +51,13 @@ export function NewLeadDialog({ open, onOpenChange, onCreated }: Props) {
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     const next: Errors = {}
-    if (!name.trim()) next.name = 'Customer name is required.'
+    if (!name.trim()) next.name = t('Customer name is required.')
     const phoneError = validatePhone(phone)
     if (phoneError) next.phone = phoneError
-    if (!description.trim()) next.description = 'Describe what the customer needs.'
+    if (!description.trim()) next.description = t('Describe what the customer needs.')
     const amount = value.trim() === '' ? null : Number(value)
     if (amount !== null && (!Number.isFinite(amount) || amount < 0)) {
-      next.value = 'Enter a positive number or leave it empty.'
+      next.value = t('Enter a positive number or leave it empty.')
     }
     setErrors(next)
     if (Object.keys(next).length > 0) return
@@ -72,10 +73,10 @@ export function NewLeadDialog({ open, onOpenChange, onCreated }: Props) {
       setSubmitting(false)
     }
     if (!result.ok) {
-      setErrors({ phone: result.error })
+      setErrors({ phone: t(result.error) })
       return
     }
-    toast.success('Lead created. A chat was opened for the AI assistant.')
+    toast.success(t('Lead created. A chat was opened for the AI assistant.'))
     handleOpenChange(false)
     onCreated(result.leadId)
   }
@@ -85,16 +86,16 @@ export function NewLeadDialog({ open, onOpenChange, onCreated }: Props) {
       <DialogContent className="sm:max-w-lg">
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4" noValidate>
           <DialogHeader>
-            <DialogTitle>New lead</DialogTitle>
+            <DialogTitle>{t('New lead')}</DialogTitle>
             <DialogDescription>
-              The lead starts in <strong>New Lead</strong>. A customer record and a chat for the AI
-              assistant are created automatically.
+              {t('The lead starts in')} <strong>{t('New Lead')}</strong>.{' '}
+              {t('A customer record and a chat for the AI assistant are created automatically.')}
             </DialogDescription>
           </DialogHeader>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="nl-name">Customer name *</Label>
+              <Label htmlFor="nl-name">{t('Customer name')} *</Label>
               <Input
                 id="nl-name"
                 value={name}
@@ -104,7 +105,7 @@ export function NewLeadDialog({ open, onOpenChange, onCreated }: Props) {
               {errors.name && <p role="alert" className="text-sm text-destructive">{errors.name}</p>}
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="nl-phone">Phone number *</Label>
+              <Label htmlFor="nl-phone">{t('Phone number')} *</Label>
               <Input
                 id="nl-phone"
                 type="tel"
@@ -120,10 +121,10 @@ export function NewLeadDialog({ open, onOpenChange, onCreated }: Props) {
 
           <div className="grid gap-4 sm:grid-cols-[1fr_9rem]">
             <div className="space-y-1.5">
-              <Label htmlFor="nl-desc">What does the customer need? *</Label>
+              <Label htmlFor="nl-desc">{t('What does the customer need?')} *</Label>
               <Input
                 id="nl-desc"
-                placeholder="e.g. 3 windows for a private house"
+                placeholder={t('e.g. 3 windows for a private house')}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 aria-invalid={errors.description ? true : undefined}
@@ -133,13 +134,13 @@ export function NewLeadDialog({ open, onOpenChange, onCreated }: Props) {
               )}
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="nl-value">Value (USD)</Label>
+              <Label htmlFor="nl-value">{t('Value (USD)')}</Label>
               <Input
                 id="nl-value"
                 type="number"
                 min={0}
                 inputMode="decimal"
-                placeholder="Optional"
+                placeholder={t('Optional')}
                 value={value}
                 onChange={(e) => setValue(e.target.value)}
                 aria-invalid={errors.value ? true : undefined}
@@ -149,25 +150,25 @@ export function NewLeadDialog({ open, onOpenChange, onCreated }: Props) {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="nl-notes">Previous communication</Label>
+            <Label htmlFor="nl-notes">{t('Previous communication')}</Label>
             <Textarea
               id="nl-notes"
               rows={4}
-              placeholder="e.g. Spoke by phone on Monday. Wants two standard windows and one custom-sized window. The manager promised an estimate."
+              placeholder={t('e.g. Spoke by phone on Monday. Wants two standard windows and one custom-sized window. The manager promised an estimate.')}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
             />
             <p className="text-xs text-muted-foreground">
-              Internal note for the AI assistant. It is never sent to the customer.
+              {t('Internal note for the AI assistant. It is never sent to the customer.')}
             </p>
           </div>
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => handleOpenChange(false)}>
-              Cancel
+              {t('Cancel')}
             </Button>
             <Button type="submit" disabled={submitting}>
-              Create lead
+              {t('Create lead')}
             </Button>
           </DialogFooter>
         </form>

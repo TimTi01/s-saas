@@ -2,6 +2,7 @@ import { Loader2 } from 'lucide-react'
 import { Navigate, Outlet, useLocation } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { retryLoading, useStore } from '@/data/store'
+import { t } from '@/i18n'
 
 /** Only signed-in users may see the app. Everyone else goes to /login. */
 export function RequireAuth() {
@@ -11,7 +12,7 @@ export function RequireAuth() {
   if (phase === 'loading') {
     return (
       <div className="grid min-h-svh place-items-center text-muted-foreground">
-        <Loader2 className="size-6 animate-spin" aria-label="Loading" />
+        <Loader2 className="size-6 animate-spin" aria-label={t('Loading')} />
       </div>
     )
   }
@@ -19,9 +20,9 @@ export function RequireAuth() {
     return (
       <div className="grid min-h-svh place-items-center p-6">
         <div className="max-w-sm space-y-3 text-center">
-          <p className="font-medium">Could not load your data</p>
+          <p className="font-medium">{t('Could not load your data')}</p>
           <p className="text-sm text-muted-foreground">{failure}</p>
-          <Button onClick={retryLoading}>Try again</Button>
+          <Button onClick={retryLoading}>{t('Try again')}</Button>
         </div>
       </div>
     )

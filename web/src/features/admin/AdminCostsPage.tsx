@@ -14,6 +14,7 @@ import { reportError } from '@/lib/errors'
 import { formatDateTime } from '@/lib/format'
 import { formatTokens } from './AdminCompaniesPage'
 import { useApi } from './useApi'
+import { t, translateStored } from '@/i18n'
 
 const CURRENCIES = ['USD', 'EUR', 'THB', 'RUB', 'AUD', 'GBP', 'CNY'] as const
 type Currency = (typeof CURRENCIES)[number]
@@ -115,7 +116,7 @@ export function AdminCostsPage() {
         actions={
           <>
             <SimpleSelect
-              aria-label="Period"
+              aria-label={t('Period')}
               value={days}
               onValueChange={setDays}
               options={[
@@ -126,52 +127,52 @@ export function AdminCostsPage() {
               className="w-36"
             />
             <SimpleSelect
-              aria-label="Currency"
+              aria-label={t('Currency')}
               value={currency}
               onValueChange={(v) => void changeCurrency(v)}
-              options={CURRENCIES.map((c) => ({ value: c, label: `${c} · ${CURRENCY_NAME[c]}` }))}
+              options={CURRENCIES.map((c) => ({ value: c, label: `${c} · ${t(CURRENCY_NAME[c])}` }))}
               className="w-52"
             />
           </>
         }
       />
 
-      {loading && !data && <Loader2 className="size-5 animate-spin text-muted-foreground" aria-label="Loading" />}
+      {loading && !data && <Loader2 className="size-5 animate-spin text-muted-foreground" aria-label={t('Loading')} />}
       {error && <p className="text-sm text-destructive">{error}</p>}
       {data && (
         <>
           {data.fx.error && (
             <Notice>
-              {data.fx.error}{' '}
+              {translateStored(data.fx.error)}{' '}
               {data.fx.fetchedAt
-                ? `Showing the last rates we have (from ${formatDateTime(data.fx.fetchedAt)}).`
-                : 'No rates are available yet.'}{' '}
-              You can type rates by hand in the table below.
+                ? t('Showing the last rates we have (from {date}).', { date: formatDateTime(data.fx.fetchedAt) })
+                : t('No rates are available yet.')}{' '}
+              {t('You can type rates by hand in the table below.')}
             </Notice>
           )}
           {currency !== 'USD' && rate === null && (
-            <Notice>No rate for {currency} is available, so amounts are shown in USD. Enter a rate by hand below.</Notice>
+            <Notice>{t('No rate for {cur} is available, so amounts are shown in USD. Enter a rate by hand below.', { cur: currency })}</Notice>
           )}
 
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <Kpi icon={<CircleDollarSign className="size-4" />} label="Total cost" value={money(data.totals.costUsd)} hint={`${data.totals.requests.toLocaleString()} AI requests`} />
+            <Kpi icon={<CircleDollarSign className="size-4" />} label={t('Total cost')} value={money(data.totals.costUsd)} hint={t('{n} AI requests', { n: data.totals.requests.toLocaleString() })} />
             <Kpi
               icon={<MessagesSquare className="size-4" />}
-              label="AI replies"
+              label={t('AI replies')}
               value={data.totals.aiReplies.toLocaleString()}
-              hint={`${data.totals.customerMessages.toLocaleString()} customer messages`}
+              hint={t('{n} customer messages', { n: data.totals.customerMessages.toLocaleString() })}
             />
             <Kpi
               icon={<Zap className="size-4" />}
-              label="Cost per AI reply"
+              label={t('Cost per AI reply')}
               value={data.totals.aiReplies ? money(data.totals.costUsd / data.totals.aiReplies) : '—'}
-              hint="Includes requests that gave no reply"
+              hint={t('Includes requests that gave no reply')}
             />
             <Kpi
               icon={<Wallet className="size-4" />}
-              label="Tokens"
+              label={t('Tokens')}
               value={formatTokens(data.totals.tokensHit + data.totals.tokensMiss + data.totals.tokensOut)}
-              hint={`${cacheShare(data)}% of the input came from cache (cheaper)`}
+              hint={t('{n}% of the input came from cache (cheaper)', { n: cacheShare(data) })}
             />
           </div>
 
@@ -180,10 +181,10 @@ export function AdminCostsPage() {
           <div className="grid gap-4 xl:grid-cols-2">
             <Card>
               <CardHeader>
-                <CardTitle>Cost per day</CardTitle>
+                <CardTitle>{t('Cost per day')}</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="h-64 w-full" role="img" aria-label="Bar chart of the AI cost per day">
+                <div className="h-64 w-full" role="img" aria-label={t('Bar chart of the AI cost per day')}>
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={data.byDay.map((d) => ({ ...d, label: shortDay(d.day), cost: d.costUsd * factor }))} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
                       <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
@@ -192,9 +193,9 @@ export function AdminCostsPage() {
                       <Tooltip
                         contentStyle={TOOLTIP_STYLE}
                         cursor={{ fill: 'var(--muted)', opacity: 0.5 }}
-                        formatter={(v) => [formatMoney(Number(v), effective), 'Cost']}
+                        formatter={(v) => [formatMoney(Number(v), effective), t('Cost')]}
                       />
-                      <Bar dataKey="cost" name="Cost" fill="var(--chart-1)" radius={[4, 4, 0, 0]} maxBarSize={28} />
+                      <Bar dataKey="cost" name={t('Cost')} fill="var(--chart-1)" radius={[4, 4, 0, 0]} maxBarSize={28} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -203,10 +204,10 @@ export function AdminCostsPage() {
 
             <Card>
               <CardHeader>
-                <CardTitle>Messages per day</CardTitle>
+                <CardTitle>{t('Messages per day')}</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="h-64 w-full" role="img" aria-label="Line chart of customer messages and AI replies per day">
+                <div className="h-64 w-full" role="img" aria-label={t('Line chart of customer messages and AI replies per day')}>
                   <ResponsiveContainer width="100%" height="100%">
                     <LineChart data={data.byDay.map((d) => ({ ...d, label: shortDay(d.day) }))} margin={{ top: 8, right: 8, bottom: 0, left: -16 }}>
                       <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" vertical={false} />
@@ -214,8 +215,8 @@ export function AdminCostsPage() {
                       <YAxis allowDecimals={false} tick={AXIS_TICK} tickLine={false} axisLine={false} />
                       <Tooltip contentStyle={TOOLTIP_STYLE} cursor={{ stroke: 'var(--border)' }} />
                       <Legend iconType="circle" wrapperStyle={{ fontSize: 12 }} />
-                      <Line type="monotone" dataKey="customer" name="Customer messages" stroke="var(--chart-2)" strokeWidth={2} dot={false} activeDot={{ r: 4 }} />
-                      <Line type="monotone" dataKey="ai" name="AI replies" stroke="var(--chart-1)" strokeWidth={2} dot={false} activeDot={{ r: 4 }} />
+                      <Line type="monotone" dataKey="customer" name={t('Customer messages')} stroke="var(--chart-2)" strokeWidth={2} dot={false} activeDot={{ r: 4 }} />
+                      <Line type="monotone" dataKey="ai" name={t('AI replies')} stroke="var(--chart-1)" strokeWidth={2} dot={false} activeDot={{ r: 4 }} />
                     </LineChart>
                   </ResponsiveContainer>
                 </div>
@@ -225,28 +226,28 @@ export function AdminCostsPage() {
 
           <Card>
             <CardHeader>
-              <CardTitle>By company</CardTitle>
-              <CardDescription>The same numbers as the charts, in a table.</CardDescription>
+              <CardTitle>{t('By company')}</CardTitle>
+              <CardDescription>{t('The same numbers as the charts, in a table.')}</CardDescription>
             </CardHeader>
             <CardContent className="overflow-x-auto p-0">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Company</TableHead>
-                    <TableHead className="text-right">AI requests</TableHead>
-                    <TableHead className="text-right">Tokens: new input / cached / output</TableHead>
-                    <TableHead className="text-right">Customer msgs</TableHead>
-                    <TableHead className="text-right">AI replies</TableHead>
-                    <TableHead className="text-right">Manager msgs</TableHead>
-                    <TableHead className="text-right">Cost</TableHead>
-                    <TableHead className="text-right">Per AI reply</TableHead>
+                    <TableHead>{t('Company')}</TableHead>
+                    <TableHead className="text-right">{t('AI requests')}</TableHead>
+                    <TableHead className="text-right">{t('Tokens: new input / cached / output')}</TableHead>
+                    <TableHead className="text-right">{t('Customer msgs')}</TableHead>
+                    <TableHead className="text-right">{t('AI replies')}</TableHead>
+                    <TableHead className="text-right">{t('Manager msgs')}</TableHead>
+                    <TableHead className="text-right">{t('Cost')}</TableHead>
+                    <TableHead className="text-right">{t('Per AI reply')}</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {data.byCompany.length === 0 && (
                     <TableRow>
                       <TableCell colSpan={8} className="text-muted-foreground">
-                        Nothing in this period yet.
+                        {t('Nothing in this period yet.')}
                       </TableCell>
                     </TableRow>
                   )}
@@ -272,17 +273,17 @@ export function AdminCostsPage() {
           {data.byCompany.length > 1 && (
             <Card>
               <CardHeader>
-                <CardTitle>Cost by company</CardTitle>
+                <CardTitle>{t('Cost by company')}</CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="w-full" style={{ height: Math.max(160, data.byCompany.length * 40 + 30) }} role="img" aria-label="Bar chart of cost per company">
+                <div className="w-full" style={{ height: Math.max(160, data.byCompany.length * 40 + 30) }} role="img" aria-label={t('Bar chart of cost per company')}>
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart layout="vertical" data={data.byCompany.map((c) => ({ name: c.name, cost: c.costUsd * factor }))} margin={{ top: 0, right: 16, bottom: 0, left: 8 }}>
                       <CartesianGrid stroke="var(--border)" strokeDasharray="3 3" horizontal={false} />
                       <XAxis type="number" tick={AXIS_TICK} tickLine={false} axisLine={false} tickFormatter={(v: number) => formatMoney(v, effective, true)} />
                       <YAxis type="category" dataKey="name" tick={AXIS_TICK} tickLine={false} axisLine={false} width={120} />
-                      <Tooltip contentStyle={TOOLTIP_STYLE} cursor={{ fill: 'var(--muted)', opacity: 0.5 }} formatter={(v) => [formatMoney(Number(v), effective), 'Cost']} />
-                      <Bar dataKey="cost" name="Cost" fill="var(--chart-1)" radius={[0, 4, 4, 0]} maxBarSize={22} />
+                      <Tooltip contentStyle={TOOLTIP_STYLE} cursor={{ fill: 'var(--muted)', opacity: 0.5 }} formatter={(v) => [formatMoney(Number(v), effective), t('Cost')]} />
+                      <Bar dataKey="cost" name={t('Cost')} fill="var(--chart-1)" radius={[0, 4, 4, 0]} maxBarSize={22} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -340,15 +341,15 @@ function BalanceCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>DeepSeek account balance</CardTitle>
-        <CardDescription>Read live from DeepSeek with the service key: what is left to spend.</CardDescription>
+        <CardTitle>{t('DeepSeek account balance')}</CardTitle>
+        <CardDescription>{t('Read live from DeepSeek with the service key: what is left to spend.')}</CardDescription>
       </CardHeader>
       <CardContent className="text-sm">
-        {balance.state === 'no_key' && <p className="text-muted-foreground">No DeepSeek key is set on the server.</p>}
-        {balance.state === 'error' && <p className="text-destructive">{balance.message}</p>}
+        {balance.state === 'no_key' && <p className="text-muted-foreground">{t('No DeepSeek key is set on the server.')}</p>}
+        {balance.state === 'error' && <p className="text-destructive">{translateStored(balance.message)}</p>}
         {balance.state === 'ok' && (
           <div className="space-y-1">
-            {!balance.available && <Badge variant="destructive">The account cannot be used (balance is empty?)</Badge>}
+            {!balance.available && <Badge variant="destructive">{t('The account cannot be used (balance is empty?)')}</Badge>}
             {balance.infos.map((b) => {
               const usd = toUsd(b.total, b.currency)
               return (
@@ -356,15 +357,15 @@ function BalanceCard({
                   <strong>
                     {b.total.toLocaleString(undefined, { maximumFractionDigits: 2 })} {b.currency}
                   </strong>
-                  {usd !== null && b.currency !== 'USD' ? <span className="text-muted-foreground"> (about {money(usd)})</span> : null}
+                  {usd !== null && b.currency !== 'USD' ? <span className="text-muted-foreground"> ({t('about')} {money(usd)})</span> : null}
                   <span className="text-muted-foreground">
                     {' '}
-                    · topped up {b.toppedUp.toLocaleString(undefined, { maximumFractionDigits: 2 })}, granted {b.granted.toLocaleString(undefined, { maximumFractionDigits: 2 })}
+                    · {t('topped up')} {b.toppedUp.toLocaleString(undefined, { maximumFractionDigits: 2 })}, {t('granted')} {b.granted.toLocaleString(undefined, { maximumFractionDigits: 2 })}
                   </span>
                 </p>
               )
             })}
-            {balance.infos.length === 0 && <p className="text-muted-foreground">DeepSeek returned no balance information.</p>}
+            {balance.infos.length === 0 && <p className="text-muted-foreground">{t('DeepSeek returned no balance information.')}</p>}
           </div>
         )}
       </CardContent>
@@ -403,7 +404,7 @@ function PricingCard({ data, onSaved }: { data: Report; onSaved: () => void }) {
     for (const [model, p] of Object.entries(draft)) {
       const nums = [Number(p.cacheHit), Number(p.cacheMiss), Number(p.output)]
       if (nums.some((n) => !Number.isFinite(n) || n < 0)) {
-        reportError(new Error('Prices must be numbers, zero or more.'))
+        reportError(new Error(t('Prices must be numbers, zero or more.')))
         return
       }
       prices[model] = { cacheHit: nums[0], cacheMiss: nums[1], output: nums[2], isDefault: false }
@@ -411,7 +412,7 @@ function PricingCard({ data, onSaved }: { data: Report; onSaved: () => void }) {
     setSaving(true)
     try {
       await saveSettings({ ...data.settings, prices })
-      toast.success('Prices saved. Costs are recalculated.')
+      toast.success(t('Prices saved. Costs are recalculated.'))
       onSaved()
     } catch (err) {
       reportError(err)
@@ -423,10 +424,9 @@ function PricingCard({ data, onSaved }: { data: Report; onSaved: () => void }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Token prices</CardTitle>
+        <CardTitle>{t('Token prices')}</CardTitle>
         <CardDescription>
-          US dollars per one million tokens, entered by hand: copy them from the provider's pricing page. Rows marked
-          "default" still hold a placeholder and are probably wrong.
+          {t("US dollars per one million tokens, entered by hand: copy them from the provider's pricing page. Rows marked \"default\" still hold a placeholder and are probably wrong.")}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -434,10 +434,10 @@ function PricingCard({ data, onSaved }: { data: Report; onSaved: () => void }) {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Model</TableHead>
-                <TableHead>Input, from cache</TableHead>
-                <TableHead>Input, not cached</TableHead>
-                <TableHead>Output</TableHead>
+                <TableHead>{t('Model')}</TableHead>
+                <TableHead>{t('Input, from cache')}</TableHead>
+                <TableHead>{t('Input, not cached')}</TableHead>
+                <TableHead>{t('Output')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -447,7 +447,7 @@ function PricingCard({ data, onSaved }: { data: Report; onSaved: () => void }) {
                     {model}
                     {data.settings.prices[model]?.isDefault && (
                       <Badge variant="secondary" className="ml-2">
-                        default
+                        {t('default')}
                       </Badge>
                     )}
                   </TableCell>
@@ -471,7 +471,7 @@ function PricingCard({ data, onSaved }: { data: Report; onSaved: () => void }) {
         </div>
         <Button onClick={save} disabled={saving}>
           {saving && <Loader2 className="animate-spin" data-icon="inline-start" />}
-          Save prices
+          {t('Save prices')}
         </Button>
       </CardContent>
     </Card>
@@ -493,7 +493,7 @@ function RatesCard({ data, onSaved }: { data: Report; onSaved: () => void }) {
       if (!raw) continue
       const n = Number(raw)
       if (!Number.isFinite(n) || n <= 0) {
-        reportError(new Error(`The ${c} rate must be a number above zero.`))
+        reportError(new Error(t('The {cur} rate must be a number above zero.', { cur: c })))
         return
       }
       manualRates[c] = n
@@ -501,7 +501,7 @@ function RatesCard({ data, onSaved }: { data: Report; onSaved: () => void }) {
     setSaving(true)
     try {
       await saveSettings({ ...data.settings, manualRates })
-      toast.success('Rates saved.')
+      toast.success(t('Rates saved.'))
       onSaved()
     } catch (err) {
       reportError(err)
@@ -525,10 +525,10 @@ function RatesCard({ data, onSaved }: { data: Report; onSaved: () => void }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Exchange rates</CardTitle>
+        <CardTitle>{t('Exchange rates')}</CardTitle>
         <CardDescription>
-          Units of the currency per one US dollar. Rates come from a free public service and refresh twice a day
-          {data.fx.fetchedAt ? ` (last: ${formatDateTime(data.fx.fetchedAt)})` : ''}. A rate typed here wins over the downloaded one.
+          {t('Units of the currency per one US dollar. Rates come from a free public service and refresh twice a day')}
+          {data.fx.fetchedAt ? ` (${t('last')}: ${formatDateTime(data.fx.fetchedAt)})` : ''}. {t('A rate typed here wins over the downloaded one.')}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -536,10 +536,10 @@ function RatesCard({ data, onSaved }: { data: Report; onSaved: () => void }) {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Currency</TableHead>
-                <TableHead className="text-right">Downloaded</TableHead>
-                <TableHead>Your rate (optional)</TableHead>
-                <TableHead className="text-right">In use</TableHead>
+                <TableHead>{t('Currency')}</TableHead>
+                <TableHead className="text-right">{t('Downloaded')}</TableHead>
+                <TableHead>{t('Your rate (optional)')}</TableHead>
+                <TableHead className="text-right">{t('In use')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -550,7 +550,7 @@ function RatesCard({ data, onSaved }: { data: Report; onSaved: () => void }) {
                 return (
                   <TableRow key={c}>
                     <TableCell className="font-medium">
-                      {c} <span className="text-muted-foreground">· {CURRENCY_NAME[c]}</span>
+                      {c} <span className="text-muted-foreground">· {t(CURRENCY_NAME[c])}</span>
                     </TableCell>
                     <TableCell className="text-right">{auto ? auto.toLocaleString(undefined, { maximumFractionDigits: 4 }) : '—'}</TableCell>
                     <TableCell>
@@ -559,13 +559,13 @@ function RatesCard({ data, onSaved }: { data: Report; onSaved: () => void }) {
                         step="any"
                         min={0}
                         className="w-32"
-                        placeholder="auto"
+                        placeholder={t('auto')}
                         aria-label={`${c} rate`}
                         value={manual[c] ?? ''}
                         onChange={(e) => setManual((m) => ({ ...m, [c]: e.target.value }))}
                       />
                     </TableCell>
-                    <TableCell className="text-right">{inUse ? inUse.toLocaleString(undefined, { maximumFractionDigits: 4 }) : 'no rate'}</TableCell>
+                    <TableCell className="text-right">{inUse ? inUse.toLocaleString(undefined, { maximumFractionDigits: 4 }) : t('no rate')}</TableCell>
                   </TableRow>
                 )
               })}
@@ -575,11 +575,11 @@ function RatesCard({ data, onSaved }: { data: Report; onSaved: () => void }) {
         <div className="flex flex-wrap gap-2">
           <Button onClick={save} disabled={saving}>
             {saving && <Loader2 className="animate-spin" data-icon="inline-start" />}
-            Save rates
+            {t('Save rates')}
           </Button>
           <Button variant="outline" onClick={refresh} disabled={refreshing}>
             {refreshing ? <Loader2 className="animate-spin" data-icon="inline-start" /> : <RefreshCw data-icon="inline-start" />}
-            Download rates now
+            {t('Download rates now')}
           </Button>
         </div>
       </CardContent>
