@@ -24,12 +24,16 @@ export class DeepseekClient {
     return env.DEEPSEEK_API_KEY.length > 0
   }
 
-  /** Asks the model for a JSON answer. Retries once on empty or temporary errors. */
+  /**
+   * Asks the model for a JSON answer. Retries on empty or temporary errors. JSON mode sometimes
+   * returns an empty message, so the last attempt asks without it (the prompt still demands JSON,
+   * and parseAiAnswer accepts plain text too).
+   */
   async completeJson(messages: ChatMessage[]): Promise<string> {
     let lastError: AiError | undefined
-    for (let attempt = 1; attempt <= 2; attempt++) {
+    for (let attempt = 1; attempt <= 3; attempt++) {
       try {
-        const content = await this.request(messages)
+        const content = await this.request(messages, attempt < 3)
         if (content.trim()) return content
         lastError = new AiError('The model returned an empty answer.', true)
       } catch (err) {
@@ -42,7 +46,7 @@ export class DeepseekClient {
     throw lastError ?? new AiError('Unknown AI error.', false)
   }
 
-  private async request(messages: ChatMessage[]): Promise<string> {
+  private async request(messages: ChatMessage[], jsonMode: boolean): Promise<string> {
     let res: Response
     try {
       res = await fetch(`${env.DEEPSEEK_BASE_URL}/chat/completions`, {
@@ -57,7 +61,7 @@ export class DeepseekClient {
           temperature: 0.4,
           // Short human-sized replies keep the cost per conversation tiny.
           max_tokens: 400,
-          response_format: { type: 'json_object' },
+          ...(jsonMode ? { response_format: { type: 'json_object' } } : {}),
           // Thinking mode is slower and more expensive; not needed for chat replies.
           thinking: { type: 'disabled' },
           stream: false,
@@ -81,7 +85,10 @@ export class DeepseekClient {
     }
 
     const data = (await res.json()) as {
-      choices?: { message?: { content?: string | null } }[]
+      choices?: {
+        finish_reason?: string
+        message?: { content?: string | null; reasoning_content?: string | null }
+      }[]
       usage?: { prompt_tokens?: number; completion_tokens?: number; prompt_cache_hit_tokens?: number }
     }
     const u = data.usage
@@ -89,6 +96,15 @@ export class DeepseekClient {
     this.log.log(
       `usage in=${u?.prompt_tokens ?? '?'} (cached ${u?.prompt_cache_hit_tokens ?? 0}) out=${u?.completion_tokens ?? '?'}`,
     )
-    return data.choices?.[0]?.message?.content ?? ''
+    const choice = data.choices?.[0]
+    const content = choice?.message?.content ?? ''
+    if (!content.trim()) {
+      // Diagnostics only: lengths and the stop reason, never the text.
+      this.log.warn(
+        `empty answer (json mode ${jsonMode ? 'on' : 'off'}): finish_reason=${choice?.finish_reason ?? '?'}, ` +
+          `content ${content.length} chars, reasoning ${choice?.message?.reasoning_content?.length ?? 0} chars`,
+      )
+    }
+    return content
   }
 }
