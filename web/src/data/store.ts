@@ -9,6 +9,7 @@ import type {
   LeadEvent,
   Message,
   User,
+  AppNotification,
 } from './types'
 
 /**
@@ -26,6 +27,7 @@ export interface Snapshot {
   messages: Message[]
   leads: Lead[]
   leadEvents: LeadEvent[]
+  notifications: AppNotification[]
 }
 
 export type Phase = 'loading' | 'anonymous' | 'ready' | 'failed'

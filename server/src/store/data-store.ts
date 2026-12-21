@@ -5,7 +5,9 @@ import type {
   LeadEventRow,
   LeadRow,
   MessageRow,
+  NotificationRow,
   SettingsRow,
+  UsageRow,
   UserRow,
 } from '../common/types.js'
 
@@ -18,6 +20,8 @@ export interface Tables {
   leads: LeadRow
   leadEvents: LeadEventRow
   settings: SettingsRow
+  usage: UsageRow
+  notifications: NotificationRow
 }
 
 export type TableName = keyof Tables
@@ -33,6 +37,8 @@ export interface Table<T extends { id: string }> {
   findOne(where: Partial<T>): Promise<T | undefined>
   insert(row: T): Promise<T>
   update(id: string, patch: Partial<Omit<T, 'id'>>): Promise<T>
+  /** Removes the row. Returns false if there was none. */
+  delete(id: string): Promise<boolean>
 }
 
 export abstract class DataStore {

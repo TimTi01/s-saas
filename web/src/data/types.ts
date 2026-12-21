@@ -13,6 +13,7 @@ export interface User {
   name: string
   email: string
   username: string
+  role: 'admin' | 'member'
 }
 
 export type Channel = 'whatsapp'
@@ -123,4 +124,16 @@ export interface CompanySettings {
   warrantyConditions: string
   faq: FaqItem[]
   restrictions: string
+}
+
+export type NotificationKind = 'new_message' | 'handover' | 'error' | 'whatsapp'
+
+export interface AppNotification {
+  id: ID
+  kind: NotificationKind
+  title: string
+  body: string
+  conversationId: ID | null
+  createdAt: number
+  read: boolean
 }

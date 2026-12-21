@@ -37,6 +37,8 @@ export interface Company {
   whatsappSession?: string
 }
 
+export type UserRole = 'admin' | 'member'
+
 export interface UserRow {
   id: Id
   companyId: Id
@@ -44,6 +46,8 @@ export interface UserRow {
   email: string
   username: string
   passwordHash: string
+  /** Absent means a normal company user. */
+  role?: UserRole
 }
 
 export interface CustomerRow {
@@ -171,4 +175,36 @@ export interface SessionUser {
   name: string
   email: string
   username: string
+  role: UserRole
+}
+
+/**
+ * What the AI cost, summed per company, day and model. Not one row per request,
+ * so the data file stays small. The id is "<company>|<day>|<model>".
+ */
+export interface UsageRow {
+  id: Id
+  companyId: Id
+  /** YYYY-MM-DD in the company timezone. */
+  day: string
+  model: string
+  requests: number
+  /** Prompt tokens that DeepSeek served from its cache (cheaper). */
+  promptCacheHit: number
+  promptCacheMiss: number
+  completion: number
+}
+
+export type NotificationKind = 'new_message' | 'handover' | 'error' | 'whatsapp'
+
+/** Shown in the bell of every user of the company. */
+export interface NotificationRow {
+  id: Id
+  companyId: Id
+  kind: NotificationKind
+  title: string
+  body: string
+  conversationId: Id | null
+  createdAt: number
+  read: boolean
 }

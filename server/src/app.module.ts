@@ -7,10 +7,13 @@ import { ConversationsModule } from './conversations/conversations.module.js'
 import { CustomersModule } from './customers/customers.module.js'
 import { LeadsModule } from './leads/leads.module.js'
 import { MediaModule } from './media/media.module.js'
+import { NotificationsModule } from './notifications/notifications.service.js'
+import { SchedulerModule } from './scheduler/scheduler.service.js'
 import { SettingsModule } from './settings/settings.module.js'
 import { SnapshotModule } from './snapshot/snapshot.module.js'
 import { StoreModule } from './store/store.module.js'
 import { SystemModule } from './system/system.module.js'
+import { UsageModule } from './usage/usage.service.js'
 import { WebhookModule } from './whatsapp/webhook.module.js'
 
 @Module({
@@ -18,6 +21,9 @@ import { WebhookModule } from './whatsapp/webhook.module.js'
     // Generous global limit; the login route sets a stricter one.
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 600 }]),
     StoreModule,
+    SchedulerModule,
+    UsageModule,
+    NotificationsModule,
     AuthModule,
     CustomersModule,
     ConversationsModule,

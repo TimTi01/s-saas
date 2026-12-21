@@ -5,6 +5,7 @@ import type { ConversationRow, CustomerRow, Id, MediaRef } from '../common/types
 import { KeyedMutex, newId } from '../common/util.js'
 import { ConversationsService } from '../conversations/conversations.service.js'
 import { CustomersService } from '../customers/customers.service.js'
+import { NotificationsService } from '../notifications/notifications.service.js'
 import { MEDIA_LABEL, MediaService } from '../media/media.service.js'
 import { DataStore } from '../store/data-store.js'
 import { WhatsappSessions } from './whatsapp-sessions.service.js'
@@ -68,9 +69,14 @@ export class IncomingService {
     private readonly whatsapp: WhatsappGateway,
     private readonly media: MediaService,
     private readonly sessions: WhatsappSessions,
+    private readonly notifications: NotificationsService,
   ) {}
 
   async handleWahaEvent(body: unknown): Promise<void> {
+    if ((body as { event?: unknown } | null)?.event === 'session.status') {
+      await this.onSessionStatus(body as { session?: string; payload?: { status?: string } })
+      return
+    }
     const parsed = eventSchema.safeParse(body)
     if (!parsed.success) return
     const evt = parsed.data
@@ -95,6 +101,19 @@ export class IncomingService {
     if (!text) return // reactions, system notices, empty events
 
     await this.mutex.run(jid, () => this.process({ companyId, session: evt.session, jid, fromMe, text, p }))
+  }
+
+  /** WhatsApp got unlinked or crashed: tell the company, the AI cannot answer until it is back. */
+  private async onSessionStatus(evt: { session?: string; payload?: { status?: string } }) {
+    const status = evt.payload?.status
+    if (!evt.session || (status !== 'STOPPED' && status !== 'FAILED')) return
+    const companyId = await this.sessions.companyOf(evt.session)
+    if (!companyId) return
+    await this.notifications.notify(companyId, {
+      kind: 'whatsapp',
+      title: 'WhatsApp is disconnected',
+      body: 'Messages cannot be sent or received. Open Settings and connect the number again.',
+    })
   }
 
   private async process(args: {
@@ -157,7 +176,15 @@ export class IncomingService {
     }
 
     if (fromMe) await this.onManagerMessage(conv, text, p.id, at, messageId, media)
-    else await this.onCustomerMessage(conv, text, p.id, at, messageId, media)
+    else {
+      await this.onCustomerMessage(conv, text, p.id, at, messageId, media)
+      await this.notifications.notify(companyId, {
+        kind: 'new_message',
+        title: `New message from ${customer.name ?? customer.phone}`,
+        body: text.slice(0, 140),
+        conversationId: conv.id,
+      })
+    }
   }
 
   private async onCustomerMessage(

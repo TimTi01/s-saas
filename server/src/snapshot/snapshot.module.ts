@@ -22,7 +22,7 @@ class SnapshotController {
       name: K,
     ) => this.store.table(name).list({ companyId } as never)
 
-    const [company, settingsRow, customers, conversations, messages, leads, leadEvents] =
+    const [company, settingsRow, customers, conversations, messages, leads, leadEvents, notifications] =
       await Promise.all([
         this.store.table('companies').get(companyId),
         this.store.table('settings').get(companyId),
@@ -31,6 +31,7 @@ class SnapshotController {
         own('messages'),
         own('leads'),
         own('leadEvents'),
+        this.store.table('notifications').list({ companyId }),
       ])
 
     const companyName = company?.name ?? 'Company'
@@ -51,6 +52,7 @@ class SnapshotController {
       messages,
       leads,
       leadEvents,
+      notifications: notifications.sort((a, b) => b.createdAt - a.createdAt).slice(0, 100),
     }
   }
 }

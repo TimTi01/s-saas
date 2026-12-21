@@ -1,6 +1,6 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common'
 import { JwtService } from '@nestjs/jwt'
-import type { SessionUser, UserRow } from '../common/types.js'
+import type { SessionUser, UserRole, UserRow } from '../common/types.js'
 import { DataStore } from '../store/data-store.js'
 import { hashPassword, verifyPassword } from './password.js'
 
@@ -9,7 +9,14 @@ const DUMMY_HASH =
   'scrypt$00000000000000000000000000000000$' + '00'.repeat(64)
 
 export function toSessionUser(u: UserRow): SessionUser {
-  return { id: u.id, companyId: u.companyId, name: u.name, email: u.email, username: u.username }
+  return {
+    id: u.id,
+    companyId: u.companyId,
+    name: u.name,
+    email: u.email,
+    username: u.username,
+    role: u.role ?? 'member',
+  }
 }
 
 @Injectable()
@@ -45,6 +52,7 @@ export class AuthService {
     email: string
     username: string
     password: string
+    role?: UserRole
   }): Promise<UserRow> {
     const users = this.store.table('users')
     const existing = await users.list()
@@ -61,6 +69,7 @@ export class AuthService {
       email: input.email,
       username: input.username,
       passwordHash: await hashPassword(input.password),
+      ...(input.role === 'admin' ? { role: 'admin' as const } : {}),
     })
   }
 }

@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common'
 import { env } from '../config/env.js'
 import { sleep } from '../common/util.js'
+import { UsageService } from '../usage/usage.service.js'
 
 export interface ChatMessage {
   role: 'system' | 'user' | 'assistant'
@@ -20,6 +21,8 @@ export class AiError extends Error {
 export class DeepseekClient {
   private readonly log = new Logger('DeepseekClient')
 
+  constructor(private readonly usage: UsageService) {}
+
   get enabled(): boolean {
     return env.DEEPSEEK_API_KEY.length > 0
   }
@@ -29,11 +32,11 @@ export class DeepseekClient {
    * returns an empty message, so the last attempt asks without it (the prompt still demands JSON,
    * and parseAiAnswer accepts plain text too).
    */
-  async completeJson(messages: ChatMessage[]): Promise<string> {
+  async completeJson(messages: ChatMessage[], companyId: string): Promise<string> {
     let lastError: AiError | undefined
     for (let attempt = 1; attempt <= 3; attempt++) {
       try {
-        const content = await this.request(messages, attempt < 3)
+        const content = await this.request(messages, attempt < 3, companyId)
         if (content.trim()) return content
         lastError = new AiError('The model returned an empty answer.', true)
       } catch (err) {
@@ -46,7 +49,7 @@ export class DeepseekClient {
     throw lastError ?? new AiError('Unknown AI error.', false)
   }
 
-  private async request(messages: ChatMessage[], jsonMode: boolean): Promise<string> {
+  private async request(messages: ChatMessage[], jsonMode: boolean, companyId: string): Promise<string> {
     let res: Response
     try {
       res = await fetch(`${env.DEEPSEEK_BASE_URL}/chat/completions`, {
@@ -89,13 +92,30 @@ export class DeepseekClient {
         finish_reason?: string
         message?: { content?: string | null; reasoning_content?: string | null }
       }[]
-      usage?: { prompt_tokens?: number; completion_tokens?: number; prompt_cache_hit_tokens?: number }
+      usage?: {
+        prompt_tokens?: number
+        completion_tokens?: number
+        prompt_cache_hit_tokens?: number
+        prompt_cache_miss_tokens?: number
+      }
     }
     const u = data.usage
     // Token counts only. Message text is never logged.
     this.log.log(
       `usage in=${u?.prompt_tokens ?? '?'} (cached ${u?.prompt_cache_hit_tokens ?? 0}) out=${u?.completion_tokens ?? '?'}`,
     )
+    if (u) {
+      // Every request is billed, also the ones with an empty answer.
+      const hit = u.prompt_cache_hit_tokens ?? 0
+      const miss = u.prompt_cache_miss_tokens ?? Math.max(0, (u.prompt_tokens ?? 0) - hit)
+      await this.usage
+        .record(companyId, env.DEEPSEEK_MODEL, {
+          promptCacheHit: hit,
+          promptCacheMiss: miss,
+          completion: u.completion_tokens ?? 0,
+        })
+        .catch((err) => this.log.warn(`Could not record usage: ${(err as Error).message}`))
+    }
     const choice = data.choices?.[0]
     const content = choice?.message?.content ?? ''
     if (!content.trim()) {

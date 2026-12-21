@@ -7,6 +7,7 @@ import { useRequiredTenant } from '@/hooks/useTenant'
 import { initials } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { logout } from '@/services/auth.service'
+import { NotificationBell } from './NotificationBell'
 import { ThemeSwitch } from './ThemeSwitch'
 
 const NAV = [
@@ -36,6 +37,9 @@ export function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         <div className="min-w-0 leading-tight">
           <p className="truncate text-sm font-semibold">{APP_NAME}</p>
           <p className="truncate text-xs text-muted-foreground">{settings.companyName || company.name}</p>
+        </div>
+        <div className="ml-auto hidden md:block">
+          <NotificationBell onNavigate={onNavigate} />
         </div>
       </div>
 

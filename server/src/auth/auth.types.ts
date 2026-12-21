@@ -6,6 +6,10 @@ export interface AuthedRequest extends Request {
   user: SessionUser
 }
 
+export const IS_ADMIN = 'isAdmin'
+/** Marks a route that only service administrators may use. */
+export const AdminOnly = () => SetMetadata(IS_ADMIN, true)
+
 export const IS_PUBLIC = 'isPublic'
 /** Marks a route that works without a login (login page, webhook, health check). */
 export const Public = () => SetMetadata(IS_PUBLIC, true)

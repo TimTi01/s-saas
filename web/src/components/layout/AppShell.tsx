@@ -4,6 +4,7 @@ import { Outlet } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { APP_NAME } from '@/config'
+import { NotificationBell } from './NotificationBell'
 import { SidebarContent } from './Sidebar'
 import { SystemBanner } from './SystemBanner'
 
@@ -21,6 +22,9 @@ export function AppShell() {
           <Menu />
         </Button>
         <span className="text-sm font-semibold">{APP_NAME}</span>
+        <div className="ml-auto">
+          <NotificationBell />
+        </div>
       </header>
 
       <Sheet open={menuOpen} onOpenChange={setMenuOpen}>

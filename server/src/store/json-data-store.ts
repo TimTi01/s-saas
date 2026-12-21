@@ -14,6 +14,8 @@ const TABLES: TableName[] = [
   'leads',
   'leadEvents',
   'settings',
+  'usage',
+  'notifications',
 ]
 
 function emptyDb(): Db {
@@ -101,6 +103,14 @@ export class JsonDataStore extends DataStore {
         list[i] = { ...list[i], ...patch, id } as Row
         this.touch()
         return { ...list[i] }
+      },
+      delete: async (id) => {
+        const list = rows()
+        const i = list.findIndex((x) => x.id === id)
+        if (i < 0) return false
+        list.splice(i, 1)
+        this.touch()
+        return true
       },
     }
   }

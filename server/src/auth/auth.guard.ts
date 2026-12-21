@@ -2,11 +2,12 @@ import {
   type CanActivate,
   type ExecutionContext,
   Injectable,
+  ForbiddenException,
   UnauthorizedException,
 } from '@nestjs/common'
 import { Reflector } from '@nestjs/core'
 import { AuthService } from './auth.service.js'
-import { type AuthedRequest, IS_PUBLIC, parseCookies, SESSION_COOKIE } from './auth.types.js'
+import { type AuthedRequest, IS_ADMIN, IS_PUBLIC, parseCookies, SESSION_COOKIE } from './auth.types.js'
 
 /** Applied to every route. Routes marked @Public() are skipped. */
 @Injectable()
@@ -28,6 +29,11 @@ export class AuthGuard implements CanActivate {
     const user = token ? await this.auth.userFromToken(token) : null
     if (!user) throw new UnauthorizedException('Please log in.')
     req.user = user
+    const adminOnly = this.reflector.getAllAndOverride<boolean>(IS_ADMIN, [
+      context.getHandler(),
+      context.getClass(),
+    ])
+    if (adminOnly && user.role !== 'admin') throw new ForbiddenException('Administrators only.')
     return true
   }
 }

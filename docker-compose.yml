@@ -24,7 +24,7 @@ services:
       WHATSAPP_RESTART_ALL_SESSIONS: "True"
       # Every WhatsApp message is sent to the backend inside the Docker network.
       WHATSAPP_HOOK_URL: http://api:4000/api/webhooks/waha
-      WHATSAPP_HOOK_EVENTS: message.any
+      WHATSAPP_HOOK_EVENTS: message.any,session.status
       WHATSAPP_HOOK_HMAC_KEY: ${WAHA_WEBHOOK_HMAC_KEY:?Set WAHA_WEBHOOK_HMAC_KEY in .env}
       WHATSAPP_HOOK_RETRIES_POLICY: exponential
       WHATSAPP_HOOK_RETRIES_DELAY_SECONDS: "2"

@@ -9,6 +9,7 @@ import type {
   LeadEvent,
   Message,
   User,
+  AppNotification,
 } from '@/data/types'
 
 export interface TenantData {
@@ -20,6 +21,7 @@ export interface TenantData {
   messages: Message[]
   leads: Lead[]
   leadEvents: LeadEvent[]
+  notifications: AppNotification[]
 }
 
 /**

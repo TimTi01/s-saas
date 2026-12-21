@@ -5,6 +5,7 @@ import { env } from '../config/env.js'
 import { ConversationsService } from '../conversations/conversations.service.js'
 import { LeadsService } from '../leads/leads.service.js'
 import { DataStore } from '../store/data-store.js'
+import { NotificationsService } from '../notifications/notifications.service.js'
 import { WhatsappSessions } from '../whatsapp/whatsapp-sessions.service.js'
 import { WhatsappGateway } from '../whatsapp/whatsapp.gateway.js'
 import { AiError, DeepseekClient } from './deepseek.client.js'
@@ -39,6 +40,7 @@ export class AiReplyService {
     private readonly leads: LeadsService,
     private readonly whatsapp: WhatsappGateway,
     private readonly sessions: WhatsappSessions,
+    private readonly notifications: NotificationsService,
   ) {}
 
   /**
@@ -97,9 +99,16 @@ export class AiReplyService {
     return !!last && last.id !== answeredId
   }
 
+  /** The AI cannot continue because of a problem: a person must step in. */
   private async handOver(conv: ConversationRow, note: string): Promise<void> {
     await this.conversations.patch(conv.id, { status: 'needs_manager', unread: true })
     await this.conversations.addMessage(conv, 'system', note)
+    await this.notifications.notify(conv.companyId, {
+      kind: 'error',
+      title: 'The AI could not continue a chat',
+      body: note,
+      conversationId: conv.id,
+    })
   }
 
   private async reply(id: Id): Promise<void> {
@@ -144,7 +153,8 @@ export class AiReplyService {
 
     let answer
     try {
-      const raw = await this.deepseek.completeJson([
+      const raw = await this.deepseek.completeJson(
+        [
         {
           role: 'system',
           content: buildSystemPrompt({
@@ -155,7 +165,9 @@ export class AiReplyService {
           }),
         },
         ...buildHistory(messages),
-      ])
+      ],
+      conv.companyId,
+      )
       answer = parseAiAnswer(raw)
       if (!answer || !answer.reply.trim()) throw new AiError('The model returned an unusable answer.', false)
     } catch (err) {
@@ -206,6 +218,12 @@ export class AiReplyService {
     })
 
     if (answer.handoff) {
+      await this.notifications.notify(conv.companyId, {
+        kind: 'handover',
+        title: 'A customer needs a manager',
+        body: answer.handoff_reason ? `Reason: ${answer.handoff_reason}` : text.slice(0, 140),
+        conversationId: conv.id,
+      })
       await this.conversations.addMessage(
         conv,
         'system',
