@@ -106,24 +106,9 @@ export interface LeadEvent {
   by: Actor
 }
 
-export interface FaqItem {
-  id: ID
-  question: string
-  answer: string
-}
-
+/** What customers of the service may see. The company information for the AI is edited by administrators only. */
 export interface CompanySettings {
   companyName: string
-  businessDescription: string
-  workingHours: string
-  contactDetails: string
-  productsAndServices: string
-  pricingTerms: string
-  paymentTerms: string
-  deliveryAndInstallation: string
-  warrantyConditions: string
-  faq: FaqItem[]
-  restrictions: string
 }
 
 export type NotificationKind = 'new_message' | 'handover' | 'error' | 'whatsapp'

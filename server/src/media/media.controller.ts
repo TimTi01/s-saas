@@ -20,7 +20,10 @@ export class MediaController {
     @Res() res: Response,
   ) {
     const msg = await this.store.table('messages').get(messageId)
-    if (!msg || msg.companyId !== user.companyId || !msg.media) throw new NotFoundException()
+    // Administrators may open files of any company (read-only support access, see the audit log).
+    if (!msg || !msg.media || (msg.companyId !== user.companyId && user.role !== 'admin')) {
+      throw new NotFoundException()
+    }
     const { kind, mimetype, filename } = msg.media
     const inline = kind !== 'file'
     res.setHeader('Content-Type', inline ? mimetype : 'application/octet-stream')

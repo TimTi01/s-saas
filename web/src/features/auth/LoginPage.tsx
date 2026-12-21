@@ -51,7 +51,7 @@ export function LoginPage() {
           <CardHeader>
             <CardTitle>Log in</CardTitle>
             <CardDescription>
-              Accounts are created by your administrator. There is no public sign-up.
+              Sign-up is by invitation only. Ask your administrator for a link.
             </CardDescription>
           </CardHeader>
           <CardContent>

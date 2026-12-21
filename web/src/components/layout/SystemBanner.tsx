@@ -4,7 +4,9 @@ import { useSystemStatus } from '@/services/system.service'
 
 /** Warns when something outside the page is not working: server, WhatsApp or the AI. */
 export function SystemBanner() {
-  const { offline } = useStore()
+  const { offline, snapshot } = useStore()
+  // Administrators work from the admin area; their own service company has no WhatsApp of its own.
+  const isAdmin = snapshot?.user.role === 'admin'
   const system = useSystemStatus()
 
   const warnings: string[] = []
@@ -13,7 +15,7 @@ export function SystemBanner() {
     const wa = system.whatsapp
     if (wa.error) {
       warnings.push('The WhatsApp service (WAHA) cannot be reached. Messages cannot be sent or received.')
-    } else if (wa.status !== 'WORKING') {
+    } else if (wa.status !== 'WORKING' && !isAdmin) {
       warnings.push(
         'WhatsApp is not connected, so messages cannot be sent or received. Open Settings → WhatsApp and scan the QR code.',
       )

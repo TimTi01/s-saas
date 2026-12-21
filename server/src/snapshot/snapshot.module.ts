@@ -35,10 +35,9 @@ class SnapshotController {
       ])
 
     const companyName = company?.name ?? 'Company'
-    const { id: _id, companyId: _cid, ...settings } = settingsRow ?? {
-      id: '',
-      companyId,
-      ...emptySettings(companyName),
+    // The company information for the AI is internal: customers of the service never see it.
+    const settings = {
+      companyName: settingsRow?.companyName ?? emptySettings(companyName).companyName,
     }
 
     return {

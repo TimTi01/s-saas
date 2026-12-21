@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common'
 import { APP_GUARD } from '@nestjs/core'
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler'
+import { AdminModule } from './admin/admin.module.js'
 import { AiModule } from './ai/ai.module.js'
 import { AuthModule } from './auth/auth.module.js'
 import { ConversationsModule } from './conversations/conversations.module.js'
@@ -25,6 +26,7 @@ import { WebhookModule } from './whatsapp/webhook.module.js'
     UsageModule,
     NotificationsModule,
     AuthModule,
+    AdminModule,
     CustomersModule,
     ConversationsModule,
     LeadsModule,

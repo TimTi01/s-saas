@@ -1,0 +1,307 @@
+import { ArrowLeft, Eye, Loader2 } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Link, useParams } from 'react-router'
+import { toast } from 'sonner'
+import { api } from '@/api/client'
+import { PageHeader } from '@/components/PageHeader'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Textarea } from '@/components/ui/textarea'
+import type { Message } from '@/data/types'
+import { MessageBubble } from '@/features/conversations/ConversationPage'
+import { reportError } from '@/lib/errors'
+import { dayKey, formatDate, formatListDate } from '@/lib/format'
+import { displayPhone } from '@/lib/phone'
+import { formatTokens } from './AdminCompaniesPage'
+import { useApi } from './useApi'
+
+interface CompanyDetail {
+  id: string
+  name: string
+  settings: { companyName: string; knowledge: string }
+  users: { id: string; name: string; email: string; username: string; role: string }[]
+  leads: number
+  whatsapp: { status: string | null; phone: string | null; error?: string }
+  usage: {
+    id: string
+    day: string
+    model: string
+    requests: number
+    promptCacheHit: number
+    promptCacheMiss: number
+    completion: number
+  }[]
+}
+
+interface ChatSummary {
+  id: string
+  customerName: string | null
+  customerPhone: string
+  status: string
+  controlMode: string
+  lastMessageAt: number
+  messages: number
+  lastMessage: string | null
+}
+
+interface ChatDetail {
+  id: string
+  status: string
+  controlMode: string
+  initialContext: string | null
+  customer: { name: string | null; phone: string }
+  messages: Message[]
+}
+
+export function AdminCompanyPage() {
+  const { id } = useParams()
+  const { data, error, loading, reload } = useApi<CompanyDetail>(id ? `/admin/companies/${id}` : null)
+
+  if (!id) return null
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title={data?.name ?? 'Company'}
+        description="Administrator view. Chats are read-only and every opening is written to the audit log."
+        actions={
+          <Button render={<Link to="/admin" />} variant="outline">
+            <ArrowLeft /> All clients
+          </Button>
+        }
+      />
+      {loading && !data && <Loader2 className="size-5 animate-spin text-muted-foreground" aria-label="Loading" />}
+      {error && <p className="text-sm text-destructive">{error}</p>}
+      {data && (
+        <Tabs defaultValue="overview">
+          <TabsList>
+            <TabsTrigger value="overview">Overview</TabsTrigger>
+            <TabsTrigger value="chats">Chats</TabsTrigger>
+            <TabsTrigger value="info">Company information</TabsTrigger>
+          </TabsList>
+          <TabsContent value="overview">
+            <Overview data={data} />
+          </TabsContent>
+          <TabsContent value="chats">
+            <Chats companyId={id} />
+          </TabsContent>
+          <TabsContent value="info">
+            <Info data={data} onSaved={reload} />
+          </TabsContent>
+        </Tabs>
+      )}
+    </div>
+  )
+}
+
+function Overview({ data }: { data: CompanyDetail }) {
+  const total = data.usage.reduce(
+    (a, u) => ({
+      requests: a.requests + u.requests,
+      tokens: a.tokens + u.promptCacheHit + u.promptCacheMiss + u.completion,
+    }),
+    { requests: 0, tokens: 0 },
+  )
+  return (
+    <div className="grid gap-4 lg:grid-cols-2">
+      <Card>
+        <CardHeader>
+          <CardTitle>WhatsApp</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-1 text-sm">
+          {data.whatsapp.error ? (
+            <p className="text-destructive">The WhatsApp service did not answer.</p>
+          ) : (
+            <>
+              <p>
+                Status: <Badge variant={data.whatsapp.status === 'WORKING' ? 'default' : 'secondary'}>{data.whatsapp.status ?? 'unknown'}</Badge>
+              </p>
+              {data.whatsapp.phone && <p>Number: {displayPhone(`+${data.whatsapp.phone}`)}</p>}
+            </>
+          )}
+          <p className="pt-2 text-muted-foreground">Open leads: {data.leads}</p>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>AI usage (last 30 days)</CardTitle>
+          <CardDescription>The detailed costs page comes next.</CardDescription>
+        </CardHeader>
+        <CardContent className="text-sm">
+          {total.requests} requests, {formatTokens(total.tokens)} tokens
+        </CardContent>
+      </Card>
+      <Card className="lg:col-span-2">
+        <CardHeader>
+          <CardTitle>Users</CardTitle>
+        </CardHeader>
+        <CardContent className="overflow-x-auto p-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Name</TableHead>
+                <TableHead>Username</TableHead>
+                <TableHead>Email</TableHead>
+                <TableHead>Role</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {data.users.map((u) => (
+                <TableRow key={u.id}>
+                  <TableCell>{u.name}</TableCell>
+                  <TableCell>{u.username}</TableCell>
+                  <TableCell>{u.email}</TableCell>
+                  <TableCell>
+                    <Badge variant={u.role === 'admin' ? 'default' : 'secondary'}>{u.role}</Badge>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+    </div>
+  )
+}
+
+function Chats({ companyId }: { companyId: string }) {
+  const list = useApi<ChatSummary[]>(`/admin/companies/${companyId}/conversations`)
+  const [openId, setOpenId] = useState<string | null>(null)
+  const chat = useApi<ChatDetail>(openId ? `/admin/companies/${companyId}/conversations/${openId}` : null)
+
+  if (openId) {
+    return (
+      <div className="space-y-3">
+        <Button variant="outline" onClick={() => setOpenId(null)}>
+          <ArrowLeft /> Back to the list
+        </Button>
+        {chat.loading && !chat.data && <Loader2 className="size-5 animate-spin text-muted-foreground" aria-label="Loading" />}
+        {chat.error && <p className="text-sm text-destructive">{chat.error}</p>}
+        {chat.data && (
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex flex-wrap items-center gap-2">
+                {chat.data.customer.name ?? displayPhone(chat.data.customer.phone)}
+                <Badge variant="secondary">{chat.data.status}</Badge>
+                <Badge variant="outline">{chat.data.controlMode === 'ai' ? 'AI in control' : 'Manager in control'}</Badge>
+              </CardTitle>
+              <CardDescription className="flex items-center gap-1">
+                <Eye className="size-3.5" /> Read-only. {displayPhone(chat.data.customer.phone)}
+                {chat.data.initialContext ? ` · Note for the AI: ${chat.data.initialContext}` : ''}
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {chat.data.messages.map((m, i, all) => {
+                const newDay = i === 0 || dayKey(all[i - 1].createdAt) !== dayKey(m.createdAt)
+                return (
+                  <div key={m.id} className="space-y-3">
+                    {newDay && <div className="text-center text-xs text-muted-foreground">{formatDate(m.createdAt)}</div>}
+                    <MessageBubble message={m} />
+                  </div>
+                )
+              })}
+            </CardContent>
+          </Card>
+        )}
+      </div>
+    )
+  }
+
+  return (
+    <Card>
+      <CardContent className="overflow-x-auto p-0">
+        {list.loading && !list.data && <Loader2 className="m-4 size-5 animate-spin text-muted-foreground" aria-label="Loading" />}
+        {list.error && <p className="p-4 text-sm text-destructive">{list.error}</p>}
+        {list.data && list.data.length === 0 && <p className="p-4 text-sm text-muted-foreground">No chats yet.</p>}
+        {list.data && list.data.length > 0 && (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Customer</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Last message</TableHead>
+                <TableHead className="text-right">Messages</TableHead>
+                <TableHead>When</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {list.data.map((c) => (
+                <TableRow key={c.id} className="cursor-pointer" onClick={() => setOpenId(c.id)}>
+                  <TableCell className="font-medium">{c.customerName ?? displayPhone(c.customerPhone)}</TableCell>
+                  <TableCell>
+                    <Badge variant={c.status === 'needs_manager' ? 'destructive' : 'secondary'}>{c.status}</Badge>
+                  </TableCell>
+                  <TableCell className="max-w-xs truncate text-muted-foreground">{c.lastMessage ?? '—'}</TableCell>
+                  <TableCell className="text-right">{c.messages}</TableCell>
+                  <TableCell className="text-muted-foreground">{formatListDate(c.lastMessageAt)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </CardContent>
+    </Card>
+  )
+}
+
+function Info({ data, onSaved }: { data: CompanyDetail; onSaved: () => void }) {
+  const [name, setName] = useState(data.settings.companyName)
+  const [text, setText] = useState(data.settings.knowledge)
+  const [saving, setSaving] = useState(false)
+  useEffect(() => {
+    setName(data.settings.companyName)
+    setText(data.settings.knowledge)
+  }, [data.settings.companyName, data.settings.knowledge])
+  const dirty = name !== data.settings.companyName || text !== data.settings.knowledge
+
+  async function save() {
+    setSaving(true)
+    try {
+      await api('PUT', `/admin/companies/${data.id}/info`, { companyName: name, knowledge: text })
+      toast.success('Saved. The AI uses it from its next reply.')
+      onSaved()
+    } catch (err) {
+      reportError(err)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>What the AI knows about this company</CardTitle>
+        <CardDescription>
+          Free text. Write what a new sales manager would need: what the company sells, prices and what affects
+          them, payment, delivery, warranty, working hours, contacts, answers to common questions, the tone to use
+          and what must never be promised. The customer of the service cannot see or change this text.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="space-y-1.5">
+          <Label htmlFor="company-name">Company name (the AI introduces itself with it)</Label>
+          <Input id="company-name" value={name} onChange={(e) => setName(e.target.value)} />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="knowledge">Company information</Label>
+          <Textarea
+            id="knowledge"
+            rows={22}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder={'Example:\nWe sell and install plastic windows in Phuket.\nPrice: from 120 USD per m². The exact price depends on size and glass. A manager prepares the quote.\nPayment: 50% deposit, the rest after installation.\nNever promise dates; installation takes 2-4 weeks after the measurement.'}
+          />
+          <p className="text-xs text-muted-foreground">{text.length.toLocaleString()} / 60,000 characters</p>
+        </div>
+        <Button onClick={save} disabled={!dirty || saving || !name.trim()}>
+          {saving && <Loader2 className="animate-spin" data-icon="inline-start" />}
+          Save
+        </Button>
+      </CardContent>
+    </Card>
+  )
+}

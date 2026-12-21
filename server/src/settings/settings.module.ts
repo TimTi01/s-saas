@@ -1,44 +1,63 @@
-import { Body, Controller, Module, Put } from '@nestjs/common'
-import { z } from 'zod'
-import { CurrentUser } from '../auth/auth.types.js'
-import type { SessionUser } from '../common/types.js'
-import { ZodPipe } from '../common/zod.pipe.js'
+import { Injectable, Logger, Module, type OnModuleInit } from '@nestjs/common'
 import { DataStore } from '../store/data-store.js'
 
-const text = (max = 5000) => z.string().max(max)
-const settingsSchema = z.object({
-  companyName: text(200),
-  businessDescription: text(),
-  workingHours: text(500),
-  contactDetails: text(1000),
-  productsAndServices: text(),
-  pricingTerms: text(),
-  paymentTerms: text(),
-  deliveryAndInstallation: text(),
-  warrantyConditions: text(),
-  faq: z
-    .array(z.object({ id: z.string().max(80), question: text(500), answer: text(2000) }))
-    .max(50),
-  restrictions: text(),
-})
+/** Fields of the old settings form, from before the company information became one free-form text. */
+interface LegacyFields {
+  businessDescription?: string
+  workingHours?: string
+  contactDetails?: string
+  productsAndServices?: string
+  pricingTerms?: string
+  paymentTerms?: string
+  deliveryAndInstallation?: string
+  warrantyConditions?: string
+  faq?: { question?: string; answer?: string }[]
+  restrictions?: string
+}
 
-@Controller('settings')
-class SettingsController {
+const SECTIONS: [keyof LegacyFields, string][] = [
+  ['businessDescription', 'About the company'],
+  ['workingHours', 'Working hours'],
+  ['contactDetails', 'Contact details'],
+  ['productsAndServices', 'Products and services'],
+  ['pricingTerms', 'Pricing and what affects it'],
+  ['paymentTerms', 'Payment terms'],
+  ['deliveryAndInstallation', 'Delivery and installation'],
+  ['warrantyConditions', 'Warranty'],
+  ['restrictions', 'Rules the assistant must follow'],
+]
+
+export function legacyKnowledge(row: LegacyFields): string {
+  const parts: string[] = []
+  for (const [key, title] of SECTIONS) {
+    const text = String(row[key] ?? '').trim()
+    if (text) parts.push(`${title}:\n${text}`)
+  }
+  const faq = (row.faq ?? [])
+    .filter((f) => f.question?.trim() && f.answer?.trim())
+    .map((f) => `Q: ${f.question!.trim()}\nA: ${f.answer!.trim()}`)
+    .join('\n\n')
+  if (faq) parts.push(`Frequently asked questions:\n${faq}`)
+  return parts.join('\n\n')
+}
+
+/** Turns the fields of the old settings form into the new free-form text, once. */
+@Injectable()
+class SettingsMigration implements OnModuleInit {
+  private readonly log = new Logger('SettingsMigration')
+
   constructor(private readonly store: DataStore) {}
 
-  /** Replaces the company information the AI assistant uses. */
-  @Put()
-  async save(
-    @CurrentUser() user: SessionUser,
-    @Body(new ZodPipe(settingsSchema)) body: z.infer<typeof settingsSchema>,
-  ) {
+  async onModuleInit(): Promise<void> {
     const table = this.store.table('settings')
-    const row = { ...body, id: user.companyId, companyId: user.companyId }
-    if (await table.get(user.companyId)) await table.update(user.companyId, row)
-    else await table.insert(row)
-    return { ok: true }
+    for (const row of await table.list()) {
+      if (typeof row.knowledge === 'string') continue
+      const knowledge = legacyKnowledge(row as unknown as LegacyFields)
+      await table.update(row.id, { knowledge })
+      this.log.log(`Company information of ${row.companyId} converted to free-form text.`)
+    }
   }
 }
 
-@Module({ controllers: [SettingsController] })
+@Module({ providers: [SettingsMigration] })
 export class SettingsModule {}

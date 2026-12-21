@@ -252,7 +252,7 @@ export function ConversationPage() {
   )
 }
 
-function MessageBubble({ message }: { message: Message }) {
+export function MessageBubble({ message }: { message: Message }) {
   if (message.sender === 'system') {
     return (
       <p className="text-center text-xs text-muted-foreground italic">

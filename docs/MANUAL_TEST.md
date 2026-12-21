@@ -12,7 +12,7 @@ A walk-through of the whole flow, from creating a lead to the AI replying on Wha
    - "WAHA cannot be reached": WAHA is down or `WAHA_API_KEY` is wrong.
    - "AI replies are off": `DEEPSEEK_API_KEY` is empty.
    - "webhook secret is not set": `WAHA_WEBHOOK_HMAC_KEY` is empty.
-4. Open **Settings** and fill in the company name, what the company does, working hours, contact details, a few FAQ entries and restrictions. The AI answers from this information. Click **Save changes**.
+4. The administrator opens **Clients → (your company) → Company information** and writes what the AI should know: what the company sells, prices and what affects them, working hours, contacts, common questions and rules. Click **Save**. The AI answers from this text.
 
 ## 1. Create a lead
 
@@ -29,7 +29,7 @@ A walk-through of the whole flow, from creating a lead to the AI replying on Wha
 ## 3. The AI replies
 
 1. From the customer number, reply with something simple, for example "Hi, what are your working hours?".
-2. After a few seconds the phone shows "typing…", then the reply arrives. It is short, based on the Settings, and does not invent facts. The AI answers in the customer's language.
+2. After a few seconds the phone shows "typing…", then the reply arrives. It is short, based on the company information, and does not invent facts. The AI answers in the customer's language.
 3. Both messages are visible in the chat in the web app.
 4. The notes from step 1 are **never** sent to the customer. They are internal context for the AI only.
 

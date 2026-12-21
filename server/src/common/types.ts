@@ -127,24 +127,13 @@ export interface LeadEventRow {
   by: Actor
 }
 
-export interface FaqItem {
-  id: Id
-  question: string
-  answer: string
-}
-
+/**
+ * What the AI knows about the company. Written by the service administrator, in free form:
+ * services, prices, terms, tone, rules. Customers never edit it.
+ */
 export interface CompanySettings {
   companyName: string
-  businessDescription: string
-  workingHours: string
-  contactDetails: string
-  productsAndServices: string
-  pricingTerms: string
-  paymentTerms: string
-  deliveryAndInstallation: string
-  warrantyConditions: string
-  faq: FaqItem[]
-  restrictions: string
+  knowledge: string
 }
 
 /** Settings are stored one row per company; the row id equals the company id. */
@@ -154,19 +143,7 @@ export interface SettingsRow extends CompanySettings {
 }
 
 export function emptySettings(companyName: string): CompanySettings {
-  return {
-    companyName,
-    businessDescription: '',
-    workingHours: '',
-    contactDetails: '',
-    productsAndServices: '',
-    pricingTerms: '',
-    paymentTerms: '',
-    deliveryAndInstallation: '',
-    warrantyConditions: '',
-    faq: [],
-    restrictions: '',
-  }
+  return { companyName, knowledge: '' }
 }
 
 export interface SessionUser {
@@ -207,4 +184,50 @@ export interface NotificationRow {
   conversationId: Id | null
   createdAt: number
   read: boolean
+}
+
+/** Settings of the whole service, edited by administrators. One row with id "global". */
+export interface ConfigRow {
+  id: 'global'
+  followUp: FollowUpConfig
+}
+
+export interface FollowUpConfig {
+  enabled: boolean
+  /** Hours of silence before each follow-up, counted from the previous message. At most one per day. */
+  stepsHours: number[]
+  /** Local company time, "HH:MM". Follow-ups are only sent inside this window. */
+  windowStart: string
+  windowEnd: string
+}
+
+export const DEFAULT_FOLLOW_UP: FollowUpConfig = {
+  enabled: false,
+  stepsHours: [4, 24, 24],
+  windowStart: '10:00',
+  windowEnd: '20:00',
+}
+
+/** A registration link. Only the hash of the secret is stored. */
+export interface InviteRow {
+  id: Id
+  tokenHash: string
+  label: string
+  createdAt: number
+  expiresAt: number
+  createdBy: string
+  usedAt: number | null
+  usedByCompanyId: Id | null
+}
+
+/** Who looked at which company's data. */
+export interface AuditRow {
+  id: Id
+  at: number
+  adminId: Id
+  adminName: string
+  action: 'view_chats' | 'view_conversation' | 'edit_company_info' | 'create_invite' | 'revoke_invite' | 'edit_config'
+  companyId: Id | null
+  companyName: string | null
+  targetId: Id | null
 }

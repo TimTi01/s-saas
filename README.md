@@ -49,6 +49,16 @@ docker compose start api
 
 Without `--role` the user is a normal company user (`member`). Local development: `npm run user:add -- --company "Service Admin" --name "Your Name" --email you@example.com --username owner --role admin` with `ADD_USER_PASSWORD` set.
 
+### Administrator panel and invitations
+
+Sign in as the administrator (see above) to open **Administration** in the menu:
+
+- **Clients**: every company with its numbers (users, customers, chats, messages, AI tokens, WhatsApp). Open a company to read its chats (read-only, every opening is logged in the audit log) and to write **Company information**: the free text the AI uses to answer for this company. The company's own users cannot see or edit it.
+- **Invitations**: create a one-time sign-up link (it expires). Whoever opens it creates a company and a normal user, never an administrator. The link is shown once; only its hash is stored.
+- **Service settings**: follow-up message rules (saved now, sending comes later) and the audit log.
+
+A company's users only see their own data. Their **Settings** page contains the WhatsApp connection (QR code) and nothing else.
+
 ### Backup
 
 `docker compose cp api:/data/db.json ./db-backup.json`
@@ -89,7 +99,7 @@ These are working definitions and still need to be confirmed with the product ow
 - Only WhatsApp. One WhatsApp number belongs to one company.
 - Leads are created manually; a lead can be marked **Lost** and reopened.
 
-Not built yet: automatic follow-ups for lost leads (8h/24h), AI-drafted first message, PostgreSQL store, official WhatsApp API, media messages, final Settings fields, code splitting. The Docker setup has not been run end to end yet.
+Not built yet: automatic follow-ups for lost leads (8h/24h), AI-drafted first message, PostgreSQL store, official WhatsApp API, media messages, code splitting. The Docker setup has not been run end to end yet.
 
 ## Security notes
 

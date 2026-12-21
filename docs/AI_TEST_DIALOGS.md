@@ -1,6 +1,6 @@
 # AI behaviour test dialogs
 
-Use a test customer (a second WhatsApp number). Fill in **Settings** first, otherwise the AI has nothing to say.
+Use a test customer (a second WhatsApp number). The administrator must fill in the company information first (**Clients → the company → Company information**), otherwise the AI has nothing to say.
 Send the customer lines one by one and check the "Expect" notes. A reply does not have to match word for word;
 what matters is the behaviour. If something looks wrong, copy the dialog and tell us which scenario it was.
 

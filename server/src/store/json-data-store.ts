@@ -16,6 +16,9 @@ const TABLES: TableName[] = [
   'settings',
   'usage',
   'notifications',
+  'config',
+  'invites',
+  'audit',
 ]
 
 function emptyDb(): Db {

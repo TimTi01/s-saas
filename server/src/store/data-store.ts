@@ -1,7 +1,10 @@
 import type {
+  AuditRow,
   Company,
+  ConfigRow,
   ConversationRow,
   CustomerRow,
+  InviteRow,
   LeadEventRow,
   LeadRow,
   MessageRow,
@@ -22,6 +25,9 @@ export interface Tables {
   settings: SettingsRow
   usage: UsageRow
   notifications: NotificationRow
+  config: ConfigRow
+  invites: InviteRow
+  audit: AuditRow
 }
 
 export type TableName = keyof Tables
