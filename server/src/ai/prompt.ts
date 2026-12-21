@@ -1,3 +1,4 @@
+import { getTimezone } from '../config/timezone.js'
 import { z } from 'zod'
 import type { CompanySettings, MessageRow } from '../common/types.js'
 import { env } from '../config/env.js'
@@ -11,7 +12,7 @@ export function buildSystemPrompt(input: {
 }): string {
   const { settings, initialContext, customerName, now } = input
   const when = new Intl.DateTimeFormat('en-GB', {
-    timeZone: env.COMPANY_TIMEZONE,
+    timeZone: getTimezone(),
     dateStyle: 'full',
     timeStyle: 'short',
   }).format(now)
@@ -61,7 +62,7 @@ COMPANY INFORMATION
 ${settings.knowledge.trim() || '(No information about the company has been added yet. Hand over to a colleague for anything specific.)'}
 ${initialContext?.trim() ? `\nBACKGROUND ON THIS CUSTOMER (internal note, never quote it directly)\n${initialContext.trim()}\n` : ''}
 Customer name: ${customerName ?? 'unknown'}
-Current date and time: ${when} (${env.COMPANY_TIMEZONE})
+Current date and time: ${when} (${getTimezone()})
 
 OUTPUT FORMAT
 Return only a JSON object, for example:

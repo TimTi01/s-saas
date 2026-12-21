@@ -15,9 +15,8 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { COMPANY_TIMEZONE } from '@/config'
 import { useRequiredTenant } from '@/hooks/useTenant'
-import { addDaysToKey, dayKey } from '@/lib/format'
+import { addDaysToKey, currentTimezone, dayKey } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { computeKpis, computeSeries, type AnalyticsData } from '@/services/analytics.service'
 import { t } from '@/i18n'
@@ -86,9 +85,9 @@ export function AnalyticsView({
   return (
     <div className="space-y-6">
       {title ? (
-        <PageHeader title={title} description={t(description, { tz: COMPANY_TIMEZONE })} />
+        <PageHeader title={title} description={t(description, { tz: currentTimezone() })} />
       ) : (
-        <p className="text-sm text-muted-foreground">{t(description, { tz: COMPANY_TIMEZONE })}</p>
+        <p className="text-sm text-muted-foreground">{t(description, { tz: currentTimezone() })}</p>
       )}
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">

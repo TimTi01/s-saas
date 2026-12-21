@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { setTimezone } from '@/lib/format'
 import { api, ApiError } from '@/api/client'
 import type {
   Company,
@@ -22,6 +23,8 @@ export interface Snapshot {
   user: User
   company: Company
   settings: CompanySettings
+  /** The service time zone (an IANA name). */
+  timezone?: string
   customers: Customer[]
   conversations: Conversation[]
   messages: Message[]
@@ -77,6 +80,7 @@ async function load(force: boolean): Promise<void> {
       return
     }
     const { changed: _changed, ...snapshot } = data
+    if (snapshot.timezone) setTimezone(snapshot.timezone)
     set({ phase: 'ready', snapshot, offline: false, failure: null })
   } catch (err) {
     if (err instanceof ApiError && err.status === 401) {

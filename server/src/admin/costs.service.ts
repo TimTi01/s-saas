@@ -12,6 +12,7 @@ import {
 import { env } from '../config/env.js'
 import { DataStore } from '../store/data-store.js'
 import { AdminService } from './admin.service.js'
+import { dayKeyOf, getTimezone } from '../config/timezone.js'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const FX_TTL_MS = 12 * 60 * 60 * 1000
@@ -28,12 +29,6 @@ export type Balance =
 export class CostsService {
   private readonly log = new Logger('CostsService')
   private balanceMemo: { at: number; value: Balance } | null = null
-  private readonly dayFmt = new Intl.DateTimeFormat('en-CA', {
-    timeZone: env.COMPANY_TIMEZONE,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  })
 
   constructor(
     private readonly store: DataStore,
@@ -130,7 +125,7 @@ export class CostsService {
     ])
 
     const dayKeys: string[] = []
-    for (let i = days - 1; i >= 0; i--) dayKeys.push(this.dayFmt.format(new Date(Date.now() - i * DAY_MS)))
+    for (let i = days - 1; i >= 0; i--) dayKeys.push(dayKeyOf(new Date(Date.now() - i * DAY_MS)))
     const inRange = new Set(dayKeys)
 
     // Every model that was used (or is configured) has a price row; unpriced ones show the default.
@@ -182,7 +177,7 @@ export class CostsService {
       byModel.set(u.model, m)
     }
     for (const m of messages) {
-      const k = this.dayFmt.format(new Date(m.createdAt))
+      const k = dayKeyOf(new Date(m.createdAt))
       if (!inRange.has(k) || m.sender === 'system') continue
       const c = company(m.companyId)
       const d = day.get(k)!

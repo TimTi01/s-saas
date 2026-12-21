@@ -98,6 +98,20 @@ export class AdminController {
     return { ok: true }
   }
 
+  @Get('timezone')
+  timezone() {
+    return this.admin.timezone()
+  }
+
+  @Put('timezone')
+  async setTimezone(
+    @CurrentUser() user: SessionUser,
+    @Body(new ZodPipe(z.object({ timezone: z.string() }))) body: { timezone: string },
+  ) {
+    await this.admin.setTimezone(user, body.timezone)
+    return { ok: true }
+  }
+
   @Get('costs')
   costReport(@Query('days') days?: string) {
     const n = Number(days)

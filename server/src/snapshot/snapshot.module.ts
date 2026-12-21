@@ -1,5 +1,6 @@
 import { Controller, Get, Module, Query } from '@nestjs/common'
 import { AllowAdmin, CurrentUser } from '../auth/auth.types.js'
+import { getTimezone } from '../config/timezone.js'
 import { emptySettings, type SessionUser } from '../common/types.js'
 import { DataStore } from '../store/data-store.js'
 
@@ -47,6 +48,7 @@ class SnapshotController {
       user,
       company: company ?? { id: companyId, name: companyName },
       settings,
+      timezone: getTimezone(),
       customers,
       conversations,
       messages,

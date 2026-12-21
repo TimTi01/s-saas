@@ -11,6 +11,7 @@ import { DataStore } from '../store/data-store.js'
 import { WhatsappSessions } from '../whatsapp/whatsapp-sessions.service.js'
 import { WhatsappGateway } from '../whatsapp/whatsapp.gateway.js'
 import { decide } from './followup.logic.js'
+import { dayKeyOf, getTimezone } from '../config/timezone.js'
 
 /** At most this many sends per run, so that a backlog never turns into a burst of messages. */
 const MAX_PER_RUN = 2
@@ -24,12 +25,6 @@ const MAX_PER_RUN = 2
 @Injectable()
 export class FollowUpService implements OnModuleInit {
   private readonly log = new Logger('FollowUpService')
-  private readonly dayFmt = new Intl.DateTimeFormat('en-CA', {
-    timeZone: env.COMPANY_TIMEZONE,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  })
 
   constructor(
     private readonly store: DataStore,
@@ -101,7 +96,7 @@ export class FollowUpService implements OnModuleInit {
       lastFollowUpAt: conv.followUpAt ?? null,
       windowStart: config.windowStart,
       windowEnd: config.windowEnd,
-      timeZone: env.COMPANY_TIMEZONE,
+      timeZone: getTimezone(),
       maxOverdueMs: env.FOLLOW_UP_MAX_OVERDUE_MS,
     })
     if (verdict === 'wait') return false
@@ -186,9 +181,9 @@ export class FollowUpService implements OnModuleInit {
   }
 
   private async sentToday(companyId: Id): Promise<boolean> {
-    const today = this.dayFmt.format(new Date())
+    const today = dayKeyOf(new Date())
     const messages = await this.store.table('messages').list({ companyId })
-    const count = messages.filter((m) => m.followUp && this.dayFmt.format(new Date(m.createdAt)) === today).length
+    const count = messages.filter((m) => m.followUp && dayKeyOf(new Date(m.createdAt)) === today).length
     return count >= env.FOLLOW_UP_DAILY_CAP
   }
 }

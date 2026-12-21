@@ -205,6 +205,8 @@ export interface ConfigRow {
   costs?: CostSettings
   /** The last exchange rates we managed to download. */
   fx?: FxCache
+  /** One of the time zones in config/timezone.ts. Missing: the COMPANY_TIMEZONE default. */
+  timezone?: string
 }
 
 export const CURRENCIES = ['USD', 'EUR', 'THB', 'RUB', 'AUD', 'GBP', 'CNY'] as const

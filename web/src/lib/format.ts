@@ -1,12 +1,21 @@
 import { COMPANY_TIMEZONE } from '@/config'
 import { currentLocale } from '@/i18n'
 
-const tz = COMPANY_TIMEZONE
+let tz: string = COMPANY_TIMEZONE
+
+/** The service time zone, chosen by an administrator. Days, "today" and clock times follow it. */
+export function setTimezone(next: string): void {
+  tz = next
+}
+
+export function currentTimezone(): string {
+  return tz
+}
 
 /** Formatters are built per language, so dates follow the language that is switched on. */
 const cache = new Map<string, Intl.DateTimeFormat>()
 function fmt(locale: string, opts: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
-  const key = locale + JSON.stringify(opts)
+  const key = tz + locale + JSON.stringify(opts)
   let f = cache.get(key)
   if (!f) {
     f = new Intl.DateTimeFormat(locale, { timeZone: tz, ...opts })

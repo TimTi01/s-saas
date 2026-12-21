@@ -2,6 +2,8 @@ import { Loader2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { api } from '@/api/client'
+import { SimpleSelect } from '@/components/SimpleSelect'
+import { refresh } from '@/data/store'
 import { PageHeader } from '@/components/PageHeader'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -44,9 +46,59 @@ export function AdminSettingsPage() {
   return (
     <div className="space-y-6">
       <PageHeader title="Service settings" description="Rules for the whole service and the record of what administrators did." />
+      <TimezoneCard />
       <FollowUpCard />
       <AuditCard />
     </div>
+  )
+}
+
+interface TimezoneInfo {
+  current: string
+  options: { id: string; label: string }[]
+}
+
+function TimezoneCard() {
+  const { data, error, loading, reload } = useApi<TimezoneInfo>('/admin/timezone')
+  const [saving, setSaving] = useState(false)
+
+  async function change(id: string) {
+    setSaving(true)
+    try {
+      await api('PUT', '/admin/timezone', { timezone: id })
+      toast.success(t('Saved.'))
+      reload()
+      await refresh(true)
+    } catch (err) {
+      reportError(err)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{t('Time zone')}</CardTitle>
+        <CardDescription>
+          {t('One time zone for the whole service. It decides when a day starts (analytics, "today", daily limits), the follow-up sending window, and the date and time the AI knows. Earlier AI usage stays on the days it was recorded.')}
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        {loading && !data && <Loader2 className="size-5 animate-spin text-muted-foreground" aria-label={t('Loading')} />}
+        {error && <p className="text-sm text-destructive">{error}</p>}
+        {data && (
+          <SimpleSelect
+            value={data.current}
+            onValueChange={(v) => void change(v)}
+            options={data.options.map((o) => ({ value: o.id, label: o.label }))}
+            disabled={saving}
+            className="w-64"
+            aria-label={t('Time zone')}
+          />
+        )}
+      </CardContent>
+    </Card>
   )
 }
 

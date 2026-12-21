@@ -1,5 +1,8 @@
 /** Russian translations. The key is the English text used in the code. */
 export const ru: Record<string, string> = {
+  "Time zone": "Часовой пояс",
+  "One time zone for the whole service. It decides when a day starts (analytics, \"today\", daily limits), the follow-up sending window, and the date and time the AI knows. Earlier AI usage stays on the days it was recorded.": "Один часовой пояс для всего сервиса. От него зависит, когда начинается день (аналитика, «сегодня», суточные лимиты), окно отправки напоминаний и дата и время, которые знает ИИ. Прежний расход ИИ остаётся на тех днях, когда он был записан.",
+  "Choose one of the listed time zones.": "Выберите один из часовых поясов из списка.",
   "The conversation was handed back to the AI.": "Диалог возвращён ИИ.",
   "A manager replied from the phone. The AI is paused.": "Менеджер ответил с телефона. ИИ приостановлен.",
   "WhatsApp is not connected, so the AI cannot reply. A manager should check the connection in Settings.": "WhatsApp не подключён, поэтому ИИ не может отвечать. Менеджеру нужно проверить подключение в Настройках.",

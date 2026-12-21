@@ -3,6 +3,7 @@ import type { Id, UsageRow } from '../common/types.js'
 import { KeyedMutex } from '../common/util.js'
 import { env } from '../config/env.js'
 import { DataStore } from '../store/data-store.js'
+import { dayKeyOf, getTimezone } from '../config/timezone.js'
 
 export interface TokenUsage {
   promptCacheHit: number
@@ -14,17 +15,11 @@ export interface TokenUsage {
 @Injectable()
 export class UsageService {
   private readonly mutex = new KeyedMutex()
-  private readonly dayFmt = new Intl.DateTimeFormat('en-CA', {
-    timeZone: env.COMPANY_TIMEZONE,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  })
 
   constructor(private readonly store: DataStore) {}
 
   async record(companyId: Id, model: string, usage: TokenUsage): Promise<void> {
-    const day = this.dayFmt.format(new Date())
+    const day = dayKeyOf(new Date())
     const id = `${companyId}|${day}|${model}`
     await this.mutex.run(id, async () => {
       const table = this.store.table('usage')

@@ -7,7 +7,7 @@ import { addDaysToKey, dayKey, formatDayLabel } from '@/lib/format'
  * - newConversationsToday: conversations created today.
  * - leadsToday: leads created today.
  * - salesLast30Days: leads now in "Sale" that reached it in the last 30 days.
- * "Today" and all day buckets use the company timezone (Asia/Bangkok).
+ * "Today" and all day buckets use the service time zone (Asia/Bangkok by default, chosen in the admin panel).
  */
 export interface Kpis {
   inProgress: number

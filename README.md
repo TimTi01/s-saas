@@ -89,7 +89,7 @@ Not translated on purpose: messages written by customers, the AI and managers (t
 
 ## Analytics definitions
 
-All "days" use the company timezone, `Asia/Bangkok` (set in `web/src/config.ts`).
+All "days" use the service time zone: UTC+7 (Bangkok) by default, switchable to UTC+3 (Moscow) by an administrator in Service settings → Time zone. The same zone drives the follow-up window and the date the AI knows. `COMPANY_TIMEZONE` in `.env` only sets the starting value.
 
 | Metric | Definition |
 |---|---|

@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common'
+import { BadRequestException, Injectable, NotFoundException, type OnModuleInit } from '@nestjs/common'
 import { createHash, randomBytes } from 'node:crypto'
 import {
   DEFAULT_FOLLOW_UP,
@@ -8,6 +8,7 @@ import {
   type InviteRow,
   type SessionUser,
 } from '../common/types.js'
+import { getTimezone, isTimezone, setTimezone, TIMEZONES } from '../config/timezone.js'
 import { newId } from '../common/util.js'
 import { DataStore } from '../store/data-store.js'
 import { WhatsappGateway } from '../whatsapp/whatsapp.gateway.js'
@@ -20,11 +21,32 @@ export const hashToken = (token: string) => createHash('sha256').update(token).d
 
 /** What the service administrators see: all companies, read-only access to their chats. */
 @Injectable()
-export class AdminService {
+export class AdminService implements OnModuleInit {
   constructor(
     private readonly store: DataStore,
     private readonly whatsapp: WhatsappGateway,
   ) {}
+
+  /** The time zone chosen by an administrator wins over the COMPANY_TIMEZONE default. */
+  async onModuleInit(): Promise<void> {
+    const saved = (await this.store.table('config').get('global'))?.timezone
+    if (saved) setTimezone(saved)
+  }
+
+  // ---- time zone
+
+  timezone() {
+    return { current: getTimezone(), options: TIMEZONES }
+  }
+
+  async setTimezone(admin: SessionUser, id: string): Promise<void> {
+    if (!isTimezone(id)) throw new BadRequestException('Choose one of the listed time zones.')
+    const table = this.store.table('config')
+    if (await table.get('global')) await table.update('global', { timezone: id })
+    else await table.insert({ id: 'global', followUp: DEFAULT_FOLLOW_UP, timezone: id })
+    setTimezone(id)
+    await this.audit(admin, 'edit_config', null, null)
+  }
 
   // ---- companies
 
