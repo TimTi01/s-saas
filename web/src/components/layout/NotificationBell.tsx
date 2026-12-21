@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -71,7 +72,10 @@ export function NotificationBell({ onNavigate }: { onNavigate?: () => void }) {
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="max-h-96 w-80 overflow-y-auto">
         <div className="flex items-center justify-between px-1.5 py-1">
-          <DropdownMenuLabel className="p-0">Notifications</DropdownMenuLabel>
+          {/* A menu label must sit inside a group, otherwise Base UI throws error #31. */}
+          <DropdownMenuGroup>
+            <DropdownMenuLabel className="p-0">Notifications</DropdownMenuLabel>
+          </DropdownMenuGroup>
           {unread > 0 && (
             <Button variant="ghost" size="xs" onClick={() => markAllNotificationsRead().catch(reportError)}>
               Mark all as read
