@@ -79,10 +79,12 @@ function FollowUpCard() {
       <CardHeader>
         <CardTitle>Follow-up messages</CardTitle>
         <CardDescription>
-          If a customer goes silent, the AI writes one short, personal reminder, never more than one per day and only
-          inside the sending window (company time). It stops when the customer answers, asks to stop, a manager takes
-          over, or the lead is lost. <strong>Sending is switched on in the next update</strong>; what you save here is
-          what it will use.
+          If a customer goes silent after an AI message, the AI writes one short, personal reminder inside the same
+          conversation: never more than one per day, only inside the sending window (company time), at most 3 per
+          silence. It stops for good when the customer writes (a new silence then starts), asks to be left alone, a
+          manager takes over, or the lead is lost or sold. A reminder that is more than 2 hours late (for example after
+          the server was down) is dropped instead of sent. Turn it on only when you are ready: unsolicited messages from
+          an unofficial WhatsApp number can get the number blocked.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">

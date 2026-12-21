@@ -106,7 +106,7 @@ export class ConversationsService {
     conv: ConversationRow,
     sender: MessageSender,
     body: string,
-    opts: { externalId?: string | null; at?: number; id?: Id; media?: MediaRef | null } = {},
+    opts: { externalId?: string | null; at?: number; id?: Id; media?: MediaRef | null; followUp?: boolean } = {},
   ): Promise<MessageRow> {
     const at = opts.at ?? Date.now()
     const msg = await this.store.table('messages').insert({
@@ -118,6 +118,7 @@ export class ConversationsService {
       createdAt: at,
       externalId: opts.externalId ?? null,
       ...(opts.media ? { media: opts.media } : {}),
+      ...(opts.followUp ? { followUp: true } : {}),
     })
     const fresh = await this.store.table('conversations').get(conv.id)
     if (fresh && at > fresh.lastMessageAt) {

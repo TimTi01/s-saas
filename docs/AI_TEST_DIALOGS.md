@@ -84,3 +84,11 @@ Send quickly, one after another (a second or two apart): `I want` / `to ask abou
 - Expect: **one** answer to the whole thought, after about 10-15 seconds, not one answer per message.
   If you keep typing, it keeps waiting (at most 30 seconds from your first message).
 - Also try a complete question (`How much do 5 windows cost?`): the answer comes after about 7 seconds.
+
+## 18. Follow-up (administrator turns it on in Service settings first)
+Start a chat, let the AI ask a question, then stay silent. To test quickly, ask the administrator to set the first step to 1 hour and the sending window to include the current time.
+- Expect: after the silence one short message that refers to the actual conversation, with no discount, no pressure and no "you did not answer". It is marked "follow-up" in the chat.
+- Stay silent again: the next one comes no earlier than 24 hours after the first, never more than one per day.
+- Reply to a follow-up, then go silent again: the counter starts over.
+- Write `please stop writing me`: no follow-up is ever sent to this chat again.
+- A manager takes over the chat, or the lead is marked Lost: no follow-ups.

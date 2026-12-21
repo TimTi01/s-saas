@@ -6,6 +6,7 @@ import { KeyedMutex, newId } from '../common/util.js'
 import { ConversationsService } from '../conversations/conversations.service.js'
 import { CustomersService } from '../customers/customers.service.js'
 import { NotificationsService } from '../notifications/notifications.service.js'
+import { looksLikeOptOut } from '../followup/followup.logic.js'
 import { MEDIA_LABEL, MediaService } from '../media/media.service.js'
 import { DataStore } from '../store/data-store.js'
 import { WhatsappSessions } from './whatsapp-sessions.service.js'
@@ -198,7 +199,14 @@ export class IncomingService {
     await this.conversations.addMessage(conv, 'customer', text, { externalId, at, id, media })
     // A new message reopens a closed chat.
     const status = conv.status === 'closed' ? (conv.controlMode === 'ai' ? 'ai_working' : 'manager_handling') : conv.status
-    const fresh = await this.conversations.patch(conv.id, { unread: true, status })
+    // The customer wrote: a new silence starts, so the follow-up counter starts over.
+    const fresh = await this.conversations.patch(conv.id, {
+      unread: true,
+      status,
+      followUpCount: 0,
+      followUpDone: false,
+      ...(looksLikeOptOut(text) ? { followUpOptOut: true } : {}),
+    })
 
     if (aiShouldAnswer(fresh)) {
       if (fresh.status === 'waiting_customer') {

@@ -108,3 +108,33 @@ export function parseAiAnswer(raw: string): AiAnswer | null {
   }
   return text.startsWith('{') ? null : { reply: cleanReply(text), handoff: false, handoff_reason: null }
 }
+
+/**
+ * The last message of a follow-up request. It tells the model that this turn is not a customer
+ * message, and asks for a different JSON shape than a normal reply.
+ */
+export function buildFollowUpNote(input: { step: number; total: number; hoursSilent: number; customerName: string | null }): string {
+  const { step, total, hoursSilent, customerName } = input
+  return `[Instruction from the system, not from the customer]
+The customer has not answered for about ${Math.max(1, Math.round(hoursSilent))} hours. Write follow-up ${step} of ${total}: one short message that gently brings them back to this conversation.
+- Stay strictly inside this conversation: refer to what the customer said or what you were waiting for (a size, a choice, a photo, a decision). No new offers, no discounts, no urgency, no pressure, no guilt ("you did not answer").
+- Make it personal: use details from the chat${customerName ? ` and the name ${customerName}, but not in every sentence` : ''}. Sound like a person who remembered, not like a mailing.
+- Make it easy to say no or to ignore, especially from follow-up 2: for example that it is fine if it is no longer relevant.
+- Do not repeat the wording of your earlier messages. One or two short sentences, same language as the customer, plain text.
+- If the conversation is already finished (the customer thanked you, declined, said goodbye) or there is nothing sensible to follow up on, do not write anything: set "skip" to true.
+For this turn return only this JSON, not the usual one: {"reply": "the message", "skip": false}`
+}
+
+const followUpSchema = z.object({ reply: z.string().default(''), skip: z.boolean().default(false) })
+
+export function parseFollowUp(raw: string): { reply: string; skip: boolean } | null {
+  const text = raw.trim()
+  if (!text) return null
+  try {
+    const parsed = followUpSchema.safeParse(JSON.parse(text))
+    if (parsed.success) return { reply: cleanReply(parsed.data.reply), skip: parsed.data.skip }
+  } catch {
+    // not JSON
+  }
+  return text.startsWith('{') ? null : { reply: cleanReply(text), skip: false }
+}

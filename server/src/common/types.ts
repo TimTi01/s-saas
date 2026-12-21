@@ -75,6 +75,14 @@ export interface ConversationRow {
   lastMessageAt: number
   /** WhatsApp chat id used to reply, e.g. 123@lid. */
   externalChatId: string | null
+  /** Follow-ups sent since the customer last wrote. */
+  followUpCount?: number
+  /** When the last follow-up was sent (at most one per day, also across silences). */
+  followUpAt?: number | null
+  /** No more follow-ups until the customer writes again. */
+  followUpDone?: boolean
+  /** The customer asked to be left alone: never send follow-ups here again. */
+  followUpOptOut?: boolean
 }
 
 export type MediaKind = 'image' | 'audio' | 'video' | 'file'
@@ -97,6 +105,8 @@ export interface MessageRow {
   /** WhatsApp message id, used to ignore duplicate webhook deliveries. */
   externalId: string | null
   media?: MediaRef | null
+  /** An AI message sent on its own because the customer went silent. */
+  followUp?: boolean
 }
 
 export interface LeadRow {

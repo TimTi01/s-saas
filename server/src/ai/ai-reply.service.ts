@@ -82,6 +82,11 @@ export class AiReplyService {
     this.timers.set(conversationId, timer)
   }
 
+  /** Runs work on a conversation one task at a time, together with the AI replies. */
+  exclusive<T>(conversationId: Id, work: () => Promise<T>): Promise<T> {
+    return this.mutex.run(conversationId, work)
+  }
+
   cancel(conversationId: Id): void {
     this.plans.set(conversationId, (this.plans.get(conversationId) ?? 0) + 1)
     const t = this.timers.get(conversationId)

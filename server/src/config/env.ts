@@ -40,6 +40,12 @@ const schema = z.object({
   AI_MAX_WAIT_MS: z.coerce.number().int().min(0).default(30000),
   /** Free source of USD exchange rates (open.er-api.com format). */
   FX_RATES_URL: z.string().url().default('https://open.er-api.com/v6/latest/USD'),
+  /** How often the background job looks for customers who went silent. */
+  FOLLOW_UP_TICK_MS: z.coerce.number().int().min(1000).default(60_000),
+  /** Safety cap: follow-ups one company may send per day, whatever the rules say. */
+  FOLLOW_UP_DAILY_CAP: z.coerce.number().int().min(0).default(40),
+  /** A follow-up that is later than this after its due time is dropped (for example after the server was down). */
+  FOLLOW_UP_MAX_OVERDUE_MS: z.coerce.number().int().min(0).default(2 * 60 * 60 * 1000),
   AI_MAX_HISTORY: z.coerce.number().int().min(2).default(20),
   /** Safety valve against loops and spam: after this many AI replies per hour a manager is called. */
   AI_MAX_REPLIES_PER_HOUR: z.coerce.number().int().min(1).default(20),

@@ -66,6 +66,8 @@ export interface Message {
   body: string
   createdAt: number
   media?: MessageMedia | null
+  /** An AI message sent on its own because the customer went silent. */
+  followUp?: boolean
 }
 
 export type StageId =

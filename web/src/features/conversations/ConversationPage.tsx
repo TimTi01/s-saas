@@ -266,7 +266,8 @@ export function MessageBubble({ message }: { message: Message }) {
       <div className={cn('max-w-[85%] sm:max-w-[70%]', !fromCustomer && 'text-right')}>
         <p className="mb-0.5 flex items-center gap-1 text-xs text-muted-foreground" style={{ justifyContent: fromCustomer ? 'flex-start' : 'flex-end' }}>
           {message.sender === 'ai' && <Bot className="size-3" />}
-          {SENDER_LABEL[message.sender]} · {formatTime(message.createdAt)}
+          {SENDER_LABEL[message.sender]}
+          {message.followUp ? ' · follow-up' : ''} · {formatTime(message.createdAt)}
         </p>
         <div
           className={cn(
