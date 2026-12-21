@@ -10,6 +10,16 @@ import { WhatsappGateway } from '../whatsapp/whatsapp.gateway.js'
 import { AiError, DeepseekClient } from './deepseek.client.js'
 import { buildHistory, buildSystemPrompt, parseAiAnswer } from './prompt.js'
 
+/** A message that probably continues in the next one: a fragment, a dangling word, a bare photo. */
+export function looksUnfinished(text: string): boolean {
+  const t = text.trim()
+  if (/^\[[^\]]+\]$/.test(t)) return true // a photo or voice message, usually followed by an explanation
+  if (/[?!.]$/.test(t) && !/\.\.\.$/.test(t)) return false
+  if (/(,|:|;|-|–|—|…|\.\.\.)$/.test(t)) return true
+  if (/(^|\s)(и|а|но|что|чтобы|если|или|на|в|с|по|для|про|про|как|and|but|or|to|for|with|about|that|because)$/i.test(t)) return true
+  return t.length < 40
+}
+
 /** The AI answers only while it is in control and nobody has asked for a manager. */
 export function aiShouldAnswer(conv: ConversationRow): boolean {
   return conv.controlMode === 'ai' && conv.status !== 'needs_manager'
@@ -20,6 +30,7 @@ export class AiReplyService {
   private readonly log = new Logger('AiReplyService')
   private readonly timers = new Map<Id, NodeJS.Timeout>()
   private readonly mutex = new KeyedMutex()
+  private readonly plans = new Map<Id, number>()
 
   constructor(
     private readonly store: DataStore,
@@ -31,24 +42,59 @@ export class AiReplyService {
   ) {}
 
   /**
-   * Waits a few seconds for the customer to finish typing (people often send
-   * several short messages in a row), then answers once.
+   * Waits for the customer to finish the thought (people often send it in several short
+   * messages), then answers once. Every new message restarts the wait; it is longer when
+   * the last message looks unfinished, and capped so a chatty customer is still answered.
    */
   schedule(conversationId: Id): void {
     this.cancel(conversationId)
+    const token = (this.plans.get(conversationId) ?? 0) + 1
+    this.plans.set(conversationId, token)
+    void this.plan(conversationId, token).catch((err) =>
+      this.log.error(`Scheduling failed: ${(err as Error).message}`),
+    )
+  }
+
+  private async plan(conversationId: Id, token: number): Promise<void> {
+    const messages = (await this.store.table('messages').list({ conversationId }))
+      .filter((m) => m.sender !== 'system')
+      .sort((a, b) => a.createdAt - b.createdAt)
+    // The customer's messages since the last answer.
+    const pending: typeof messages = []
+    for (let i = messages.length - 1; i >= 0 && messages[i].sender === 'customer'; i--) {
+      pending.unshift(messages[i])
+    }
+    const last = pending[pending.length - 1]
+    const wait = env.AI_DEBOUNCE_MS + (last && looksUnfinished(last.body) ? env.AI_WAIT_MORE_MS : 0)
+    const sinceFirst = pending.length ? Date.now() - pending[0].createdAt : 0
+    const delay = Math.max(1000, Math.min(wait, env.AI_MAX_WAIT_MS - sinceFirst))
+
+    // A newer message may have restarted the plan while we were reading.
+    if (this.plans.get(conversationId) !== token) return
     const timer = setTimeout(() => {
       this.timers.delete(conversationId)
       void this.mutex
         .run(conversationId, () => this.reply(conversationId))
         .catch((err) => this.log.error(`Reply failed: ${(err as Error).message}`))
-    }, env.AI_DEBOUNCE_MS)
+    }, delay)
     this.timers.set(conversationId, timer)
   }
 
   cancel(conversationId: Id): void {
+    this.plans.set(conversationId, (this.plans.get(conversationId) ?? 0) + 1)
     const t = this.timers.get(conversationId)
     if (t) clearTimeout(t)
     this.timers.delete(conversationId)
+  }
+
+  /** True when something newer than the message we answer has arrived in the chat. */
+  private async customerWroteAgain(conversationId: Id, answeredId: Id): Promise<boolean> {
+    const messages = await this.store.table('messages').list({ conversationId })
+    const last = messages
+      .filter((m) => m.sender !== 'system')
+      .sort((a, b) => a.createdAt - b.createdAt)
+      .pop()
+    return !!last && last.id !== answeredId
   }
 
   private async handOver(conv: ConversationRow, note: string): Promise<void> {
@@ -78,6 +124,9 @@ export class AiReplyService {
     ])
     if (!customer || !settings) return
     const messages = allMessages.sort((a, b) => a.createdAt - b.createdAt)
+    // Answer only when the customer wrote last. Never two AI messages in a row.
+    const lastVisible = [...messages].reverse().find((m) => m.sender !== 'system')
+    if (!lastVisible || lastVisible.sender !== 'customer') return
 
     // Cost and loop guard.
     const hourAgo = Date.now() - 60 * 60 * 1000
@@ -125,9 +174,20 @@ export class AiReplyService {
       return
     }
 
+    // The customer kept writing while the model was thinking: this answer would miss the
+    // rest of the thought. Drop it; the new message already scheduled a fresh answer.
+    if (await this.customerWroteAgain(id, lastVisible.id)) {
+      await this.whatsapp.stopTyping(session, chatId)
+      return
+    }
+
     const text = answer.reply.trim().slice(0, 1500)
     // Typing time that looks human.
     await sleep(Math.min(5000, 700 + text.length * 30) + Math.floor(Math.random() * 800))
+    if (await this.customerWroteAgain(id, lastVisible.id)) {
+      await this.whatsapp.stopTyping(session, chatId)
+      return
+    }
 
     let externalId: string | null = null
     try {

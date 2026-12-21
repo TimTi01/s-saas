@@ -78,3 +78,9 @@ Have a manager take over, write two messages, then press **Hand back to AI** and
 ## 16. Customer who knows the subject
 Customer: `Need triple glazed units, Ug 0.5, argon fill, warm edge spacer, 1500x1200`
 - Expect: it answers on the subject, no basic explanations. It does not invent specs; it hands over if the company info does not cover it.
+
+## 17. One thought in several messages
+Send quickly, one after another (a second or two apart): `I want` / `to ask about` / `the colour of window frames`
+- Expect: **one** answer to the whole thought, after about 10-15 seconds, not one answer per message.
+  If you keep typing, it keeps waiting (at most 30 seconds from your first message).
+- Also try a complete question (`How much do 5 windows cost?`): the answer comes after about 7 seconds.

@@ -51,6 +51,9 @@ services:
       WHATSAPP_COMPANY: ${WHATSAPP_COMPANY:-}
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
       DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-flash}
+      AI_DEBOUNCE_MS: ${AI_DEBOUNCE_MS:-7000}
+      AI_WAIT_MORE_MS: ${AI_WAIT_MORE_MS:-6000}
+      AI_MAX_WAIT_MS: ${AI_MAX_WAIT_MS:-30000}
     volumes:
       - api-data:/data
     depends_on:

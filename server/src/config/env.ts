@@ -32,7 +32,12 @@ const schema = z.object({
   DEEPSEEK_API_KEY: z.string().default(''),
   DEEPSEEK_BASE_URL: z.string().url().default('https://api.deepseek.com'),
   DEEPSEEK_MODEL: z.string().default('deepseek-flash'),
-  AI_DEBOUNCE_MS: z.coerce.number().int().min(0).default(4000),
+  /** Quiet time after the customer's last message before the AI answers (people send one thought in pieces). */
+  AI_DEBOUNCE_MS: z.coerce.number().int().min(0).default(7000),
+  /** Extra waiting when the last message looks unfinished ("I want", "about the colour of..."). */
+  AI_WAIT_MORE_MS: z.coerce.number().int().min(0).default(6000),
+  /** The AI never waits longer than this from the first unanswered message. */
+  AI_MAX_WAIT_MS: z.coerce.number().int().min(0).default(30000),
   AI_MAX_HISTORY: z.coerce.number().int().min(2).default(20),
   /** Safety valve against loops and spam: after this many AI replies per hour a manager is called. */
   AI_MAX_REPLIES_PER_HOUR: z.coerce.number().int().min(1).default(20),
