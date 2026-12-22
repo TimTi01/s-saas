@@ -9,6 +9,7 @@ import {
   type SessionUser,
 } from '../common/types.js'
 import { getTimezone, isTimezone, setTimezone, TIMEZONES } from '../config/timezone.js'
+import { DEFAULT_BEHAVIOR, DEFAULT_STYLE } from '../ai/prompt.js'
 import { newId } from '../common/util.js'
 import { DataStore } from '../store/data-store.js'
 import { WhatsappGateway } from '../whatsapp/whatsapp.gateway.js'
@@ -109,7 +110,13 @@ export class AdminService implements OnModuleInit {
     return {
       id: company.id,
       name: company.name,
-      settings: { companyName: settings?.companyName ?? company.name, knowledge: settings?.knowledge ?? '' },
+      settings: {
+        companyName: settings?.companyName ?? company.name,
+        knowledge: settings?.knowledge ?? '',
+        communicationStyle: settings?.communicationStyle ?? '',
+        behavior: settings?.behavior ?? '',
+      },
+      defaults: { communicationStyle: DEFAULT_STYLE, behavior: DEFAULT_BEHAVIOR },
       users: users.map((u) => ({
         id: u.id,
         name: u.name,
@@ -126,7 +133,7 @@ export class AdminService implements OnModuleInit {
   async updateCompanyInfo(
     admin: SessionUser,
     companyId: Id,
-    input: { companyName: string; knowledge: string },
+    input: { companyName: string; knowledge: string; communicationStyle: string; behavior: string },
   ): Promise<void> {
     const company = await this.store.table('companies').get(companyId)
     if (!company) throw new NotFoundException('Company not found.')

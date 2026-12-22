@@ -9,6 +9,8 @@ import { CostsService } from './costs.service.js'
 const infoSchema = z.object({
   companyName: z.string().trim().min(1, 'The company name is required.').max(200),
   knowledge: z.string().max(60_000, 'The text is too long (60 000 characters at most).'),
+  communicationStyle: z.string().max(20_000, 'The text is too long (20 000 characters at most).').default(''),
+  behavior: z.string().max(20_000, 'The text is too long (20 000 characters at most).').default(''),
 })
 
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use the format HH:MM.')

@@ -146,6 +146,10 @@ export interface LeadEventRow {
 export interface CompanySettings {
   companyName: string
   knowledge: string
+  /** How the AI speaks for this company (tone, formality, depth). Empty: the built-in default. */
+  communicationStyle?: string
+  /** What the AI does, where it leads the chat and when a colleague is needed. Empty: the built-in default. */
+  behavior?: string
 }
 
 /** Settings are stored one row per company; the row id equals the company id. */

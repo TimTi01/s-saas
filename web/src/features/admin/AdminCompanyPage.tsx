@@ -26,7 +26,9 @@ import { t } from '@/i18n'
 interface CompanyDetail {
   id: string
   name: string
-  settings: { companyName: string; knowledge: string }
+  settings: { companyName: string; knowledge: string; communicationStyle: string; behavior: string }
+  /** Built-in texts the AI uses while the matching field is empty. */
+  defaults: { communicationStyle: string; behavior: string }
   users: { id: string; name: string; email: string; username: string; role: string }[]
   leads: number
   whatsapp: { status: string | null; phone: string | null; error?: string }
@@ -278,17 +280,30 @@ function Chats({ companyId }: { companyId: string }) {
 function Info({ data, onSaved }: { data: CompanyDetail; onSaved: () => void }) {
   const [name, setName] = useState(data.settings.companyName)
   const [text, setText] = useState(data.settings.knowledge)
+  const [style, setStyle] = useState(data.settings.communicationStyle)
+  const [behavior, setBehavior] = useState(data.settings.behavior)
   const [saving, setSaving] = useState(false)
   useEffect(() => {
     setName(data.settings.companyName)
     setText(data.settings.knowledge)
-  }, [data.settings.companyName, data.settings.knowledge])
-  const dirty = name !== data.settings.companyName || text !== data.settings.knowledge
+    setStyle(data.settings.communicationStyle)
+    setBehavior(data.settings.behavior)
+  }, [data.settings.companyName, data.settings.knowledge, data.settings.communicationStyle, data.settings.behavior])
+  const dirty =
+    name !== data.settings.companyName ||
+    text !== data.settings.knowledge ||
+    style !== data.settings.communicationStyle ||
+    behavior !== data.settings.behavior
 
   async function save() {
     setSaving(true)
     try {
-      await api('PUT', `/admin/companies/${data.id}/info`, { companyName: name, knowledge: text })
+      await api('PUT', `/admin/companies/${data.id}/info`, {
+        companyName: name,
+        knowledge: text,
+        communicationStyle: style,
+        behavior,
+      })
       toast.success(t('Saved. The AI uses it from its next reply.'))
       onSaved()
     } catch (err) {
@@ -322,11 +337,57 @@ function Info({ data, onSaved }: { data: CompanyDetail; onSaved: () => void }) {
           />
           <p className="text-xs text-muted-foreground">{text.length.toLocaleString()} / 60,000 {t('characters')}</p>
         </div>
+        <PromptField
+          id="style"
+          label={t('Communication style')}
+          hint={t('How the AI manager speaks: friendly or reserved, formal ("you") or simple, short or detailed answers, how deep to go into technical details, emoji or none, how to greet. Replaces the built-in style completely; leave empty to use the built-in one.')}
+          placeholder={t('Example:\nSpeak politely and calmly, formal "you". Short answers, 1-2 sentences. No emoji. Explain technical terms in plain words only if the customer asks. Do not joke.')}
+          value={style}
+          onChange={setStyle}
+          defaultText={data.defaults.communicationStyle}
+        />
+        <PromptField
+          id="behavior"
+          label={t('Behaviour and goal')}
+          hint={t('What the AI manager does in a chat and where it leads the customer: the goal (for example, a measurement visit or a phone call), the order of questions, how to answer typical situations, and the scenarios when a colleague must take over and when the company information is enough. Replaces the built-in behaviour completely; leave empty to use the built-in one. Hand-over for legal questions, program code, complaints and requests for a person always stays on.')}
+          placeholder={t('Example:\nGoal: book a free measurement. Find out the type of window, the size and the city, then offer a measurement date.\nAnswer yourself: what we sell, materials, delivery area, working hours, how a measurement goes.\nCall a colleague: exact price or quote, discounts, payment terms, non-standard sizes, any complaint.')}
+          value={behavior}
+          onChange={setBehavior}
+          defaultText={data.defaults.behavior}
+        />
         <Button onClick={save} disabled={!dirty || saving || !name.trim()}>
           {saving && <Loader2 className="animate-spin" data-icon="inline-start" />}
           {t('Save')}
         </Button>
       </CardContent>
     </Card>
+  )
+}
+
+/** A big text box for a part of the AI's instructions, with a button that shows the built-in text. */
+function PromptField(props: {
+  id: string
+  label: string
+  hint: string
+  placeholder: string
+  value: string
+  onChange: (v: string) => void
+  defaultText: string
+}) {
+  const { id, label, hint, placeholder, value, onChange, defaultText } = props
+  return (
+    <div className="space-y-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Label htmlFor={id}>{label}</Label>
+        <Button type="button" variant="ghost" size="xs" onClick={() => onChange(defaultText)} disabled={value === defaultText}>
+          {t('Insert the built-in text to edit')}
+        </Button>
+      </div>
+      <p className="text-xs text-muted-foreground">{hint}</p>
+      <Textarea id={id} rows={12} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} />
+      <p className="text-xs text-muted-foreground">
+        {value.trim() ? `${value.length.toLocaleString()} / 20,000 ${t('characters')}` : t('Empty: the built-in text is used.')}
+      </p>
+    </div>
   )
 }
