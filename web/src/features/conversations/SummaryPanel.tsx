@@ -17,11 +17,11 @@ const isEmpty = (v: unknown) => typeof v !== 'string' || !v.trim() || v.trim() =
 /** The fields of an overview, as a list. Fields that are not known yet are left out. */
 export function SummaryFields({ summary }: { summary: ConversationSummary }) {
   return (
-    <dl className="grid gap-x-4 gap-y-2 text-sm sm:grid-cols-[11rem_1fr]">
+    <dl className="space-y-3 text-sm">
       {FIELDS.filter((f) => !isEmpty(summary[f.key])).map((f) => (
-        <div key={f.key} className="contents">
-          <dt className="text-muted-foreground">{t(f.label)}</dt>
-          <dd>{String(summary[f.key])}</dd>
+        <div key={f.key}>
+          <dt className="text-xs font-medium text-muted-foreground">{t(f.label)}</dt>
+          <dd className="mt-0.5">{String(summary[f.key])}</dd>
         </div>
       ))}
     </dl>

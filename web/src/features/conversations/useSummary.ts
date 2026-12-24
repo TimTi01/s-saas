@@ -13,9 +13,13 @@ export function useSummary(conversationId: string | undefined, enabled: boolean)
   summary: ConversationSummary | undefined
   loading: boolean
 } {
-  const { conversations } = useRequiredTenant()
+  const { conversations, messages } = useRequiredTenant()
   const summary = conversations.find((c) => c.id === conversationId)?.summary
   const [loading, setLoading] = useState(false)
+  // A new customer or AI message makes the overview outdated (and a brand new chat has none yet).
+  const lastId = messages
+    .filter((m) => m.conversationId === conversationId && m.sender !== 'system')
+    .reduce<{ id: string; at: number } | null>((a, m) => (!a || m.createdAt >= a.at ? { id: m.id, at: m.createdAt } : a), null)?.id
 
   useEffect(() => {
     if (!conversationId || !enabled) return
@@ -30,7 +34,7 @@ export function useSummary(conversationId: string | undefined, enabled: boolean)
     return () => {
       cancelled = true
     }
-  }, [conversationId, enabled])
+  }, [conversationId, enabled, lastId])
 
   return { summary, loading }
 }
