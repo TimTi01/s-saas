@@ -63,9 +63,10 @@ export class SummaryService {
           { role: 'user', content: `Customer: ${customer?.name ?? 'unknown'}\n\nChat:\n${transcript}` },
         ],
         conv.companyId,
+        1000,
       )
       const parsed = parseSummary(raw)
-      if (!parsed) throw new Error('unusable answer')
+      if (!parsed) throw new Error(`unusable answer: ${raw.replace(/\s+/g, ' ').slice(0, 200)}`)
       const summary: ConversationSummary = { ...parsed, lang, upToMessageId: last.id, at: Date.now() }
       await this.conversations.patch(id, { summary })
       return summary

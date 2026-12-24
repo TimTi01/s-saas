@@ -32,11 +32,11 @@ export class DeepseekClient {
    * returns an empty message, so the last attempt asks without it (the prompt still demands JSON,
    * and parseAiAnswer accepts plain text too).
    */
-  async completeJson(messages: ChatMessage[], companyId: string): Promise<string> {
+  async completeJson(messages: ChatMessage[], companyId: string, maxTokens = 400): Promise<string> {
     let lastError: AiError | undefined
     for (let attempt = 1; attempt <= 3; attempt++) {
       try {
-        const content = await this.request(messages, attempt < 3, companyId)
+        const content = await this.request(messages, attempt < 3, companyId, maxTokens)
         if (content.trim()) return content
         lastError = new AiError('The model returned an empty answer.', true)
       } catch (err) {
@@ -49,7 +49,7 @@ export class DeepseekClient {
     throw lastError ?? new AiError('Unknown AI error.', false)
   }
 
-  private async request(messages: ChatMessage[], jsonMode: boolean, companyId: string): Promise<string> {
+  private async request(messages: ChatMessage[], jsonMode: boolean, companyId: string, maxTokens: number): Promise<string> {
     let res: Response
     try {
       res = await fetch(`${env.DEEPSEEK_BASE_URL}/chat/completions`, {
@@ -63,7 +63,7 @@ export class DeepseekClient {
           messages,
           temperature: 0.4,
           // Short human-sized replies keep the cost per conversation tiny.
-          max_tokens: 400,
+          max_tokens: maxTokens,
           ...(jsonMode ? { response_format: { type: 'json_object' } } : {}),
           // Thinking mode is slower and more expensive; not needed for chat replies.
           thinking: { type: 'disabled' },

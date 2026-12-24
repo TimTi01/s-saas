@@ -28,14 +28,14 @@ export function LeadCardView({ lead, customer, className }: ViewProps) {
   return (
     <div
       className={cn(
-        'rounded-lg border bg-card p-3 text-left text-sm shadow-xs transition-shadow hover:shadow-sm',
+        'min-w-0 overflow-hidden rounded-lg border bg-card p-3 text-left text-sm shadow-xs transition-shadow hover:shadow-sm',
         lead.lost && 'opacity-70',
         className,
       )}
     >
       <p className="truncate font-medium">{customer?.name ?? t('Unknown customer')}</p>
       {line && <p className="mt-0.5 line-clamp-2 text-muted-foreground">{line}</p>}
-      {next && !lead.lost && <StatusBadge status={next as never} className="mt-1.5 text-xs" />}
+      {next && !lead.lost && <StatusBadge status={next as never} className="mt-1.5 h-auto max-w-full whitespace-normal py-0.5 text-left text-xs leading-tight" />}
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1">
           <Phone className="size-3" />

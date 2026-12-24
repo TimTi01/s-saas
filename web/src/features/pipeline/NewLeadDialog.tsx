@@ -27,6 +27,27 @@ type Errors = Partial<Record<'name' | 'phone', string>>
 
 const PHONE_START = '+7 '
 
+/** +7 (XXX) XXX XX-XX, built from the digits typed after the country code. */
+function maskPhone(raw: string, prev: string): string {
+  let d = raw.replace(/\D/g, '')
+  if (d[0] === '7' || d[0] === '8') d = d.slice(1)
+  d = d.slice(0, 10)
+  // Deleting a separator (space, bracket, dash) should remove the digit before it.
+  if (raw.length < prev.length && d === maskDigits(prev)) d = d.slice(0, -1)
+  const a = d.slice(0, 3), b = d.slice(3, 6), c = d.slice(6, 8), e = d.slice(8, 10)
+  let out = '+7 '
+  if (a) out += `(${a}` + (a.length === 3 ? ')' : '')
+  if (b) out += ` ${b}`
+  if (c) out += ` ${c}`
+  if (e) out += `-${e}`
+  return out
+}
+
+function maskDigits(v: string): string {
+  const d = v.replace(/\D/g, '')
+  return (d[0] === '7' || d[0] === '8' ? d.slice(1) : d).slice(0, 10)
+}
+
 export function NewLeadDialog({ open, onOpenChange, onCreated }: Props) {
   const [name, setName] = useState('')
   const [phone, setPhone] = useState(PHONE_START)
@@ -107,7 +128,7 @@ export function NewLeadDialog({ open, onOpenChange, onCreated }: Props) {
               inputMode="tel"
               placeholder="+7 (XXX) XXX XX-XX"
               value={phone}
-              onChange={(e) => setPhone(e.target.value)}
+              onChange={(e) => setPhone((prev) => maskPhone(e.target.value, prev))}
               aria-invalid={errors.phone ? true : undefined}
             />
             {errors.phone && <p role="alert" className="text-sm text-destructive">{errors.phone}</p>}

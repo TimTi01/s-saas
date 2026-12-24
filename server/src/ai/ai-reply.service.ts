@@ -300,9 +300,12 @@ export class AiReplyService implements OnModuleInit {
       }
     }
     // The deal board follows the conversation.
-    if (answer.lead_stage) {
+    // The customer has answered, so the lead cannot still be "new" even when the model left it out.
+    const stage = answer.lead_stage ?? (openLead?.stage === 'new_lead' ? 'qualification' : null)
+    this.log.log(`stage: model ${answer.lead_stage ?? 'none'}, current ${openLead?.stage ?? 'no lead'}`)
+    if (stage) {
       await this.leads
-        .aiSetStage(conv.companyId, conv.customerId, answer.lead_stage)
+        .aiSetStage(conv.companyId, conv.customerId, stage)
         .catch((err) => this.log.warn(`Could not move the lead of ${id}: ${(err as Error).message}`))
     }
   }

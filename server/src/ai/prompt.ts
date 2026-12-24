@@ -90,10 +90,10 @@ Current date and time: ${when} (${getTimezone()})
 ${leadStage ? `Current deal stage: ${leadStage}\n` : 'There is no deal (lead) for this customer yet: set "lead_stage" to null.\n'}
 OUTPUT FORMAT
 Return only a JSON object, for example:
-{"reply": "Got it. Is this for a new building or are you replacing existing doors?", "handoff": false, "handoff_reason": null, "next_actor": "customer", "lead_stage": null}
+{"lead_stage": "qualification", "reply": "Got it. Is this for a new building or are you replacing existing doors?", "handoff": false, "handoff_reason": null, "next_actor": "customer"}
 "reply" is the exact message sent to the customer. "handoff_reason" is one of "calculation", "question", "complaint", "other", or null when handoff is false.
 "next_actor" says who must act next: "customer" when you wait for the customer's answer, "manager" when a colleague has to continue (you hand over, or you told the customer that a colleague, manager or specialist will write, call or join). If your reply promises a colleague, "handoff" must be true and "next_actor" must be "manager". Never promise a colleague and wait for the customer at the same time.
-"lead_stage" keeps the deal board up to date. Judge from the whole conversation where the deal really is now and return that stage, or null when it has not changed. Stages:
+"lead_stage" keeps the deal board up to date and is filled in on EVERY answer, before you write the reply. Judge from the whole conversation INCLUDING the customer's last message where the deal really is now, and return that stage (return the current stage if nothing changed; null only when there is no deal). Stages:
 - "new_lead": the customer has just written, nothing is clarified yet;
 - "qualification": you are finding out what the customer needs and the details;
 - "calculation": the details for a price are collected, and a quote or calculation is being prepared or awaited;
@@ -101,7 +101,7 @@ Return only a JSON object, for example:
 - "measurement": a measurement date and time are agreed;
 - "ready_to_pay": the customer has decided to buy and is ready to pay or sign;
 - "declined": the customer clearly refused and is not interested any more.
-Do not guess: move the deal only on what the customer actually said. Never use anything else; "sale" is confirmed by a manager only.`
+Examples: once the customer has answered you and you are clarifying the need, it is at least "qualification", not "new_lead". If the customer says "let's book a calculation/measurement for Saturday at 11", a date and time are agreed: "measurement". If they agree to a visit but no time is fixed: "ready_to_measure". Do not guess: move the deal only on what the customer actually said. Never use anything else; "sale" is confirmed by a manager only.`
 }
 
 export function buildHistory(messages: MessageRow[]): ChatMessage[] {
@@ -205,15 +205,6 @@ export function parseOpening(raw: string): string | null {
   return parsed && !parsed.skip && parsed.reply.trim() ? parsed.reply.trim() : null
 }
 
-const summarySchema = z.object({
-  need: z.string().default(''),
-  discussed: z.string().default(''),
-  stage: z.string().default(''),
-  objections: z.string().default(''),
-  agreed: z.string().default(''),
-  next_step: z.string().default(''),
-})
-
 /** The instruction for the overview of a chat that a manager reads. */
 export function buildSummaryPrompt(input: { companyName: string; lang: 'en' | 'ru'; initialContext: string | null }): string {
   const language = input.lang === 'ru' ? 'Russian' : 'English'
@@ -230,21 +221,43 @@ Return only JSON with these string fields, each one to three short sentences:
  "next_step": "what has to happen next and who does it (the customer, the AI or a manager)"}`
 }
 
+/** Anything the model may put into a field (text, null, list, object) becomes plain text. */
+function asText(v: unknown): string {
+  if (v == null) return ''
+  if (typeof v === 'string') return v
+  if (typeof v === 'number' || typeof v === 'boolean') return String(v)
+  if (Array.isArray(v)) return v.map(asText).filter(Boolean).join('; ')
+  if (typeof v === 'object') return Object.values(v as Record<string, unknown>).map(asText).filter(Boolean).join('; ')
+  return ''
+}
+
 export function parseSummary(raw: string): { need: string; discussed: string; stage: string; objections: string; agreed: string; nextStep: string } | null {
+  let text = raw.trim()
+  const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/i)
+  if (fence) text = fence[1].trim()
+  const a = text.indexOf('{')
+  const b = text.lastIndexOf('}')
+  if (a < 0 || b <= a) return null
   try {
-    const parsed = summarySchema.safeParse(JSON.parse(raw.trim()))
-    if (!parsed.success) return null
-    const d = parsed.data
-    if (!d.need && !d.discussed && !d.next_step) return null
-    const clip = (v: string) => v.trim().slice(0, 600)
-    return {
-      need: clip(d.need),
-      discussed: clip(d.discussed),
-      stage: clip(d.stage),
-      objections: clip(d.objections),
-      agreed: clip(d.agreed),
-      nextStep: clip(d.next_step),
+    let obj = JSON.parse(text.slice(a, b + 1)) as Record<string, unknown>
+    for (const wrap of ['summary', 'overview', 'result']) {
+      const inner = obj[wrap]
+      if (inner && typeof inner === 'object' && !Array.isArray(inner)) obj = inner as Record<string, unknown>
     }
+    const pick = (...keys: string[]) => {
+      for (const k of keys) if (obj[k] != null) return asText(obj[k]).trim().slice(0, 600)
+      return ''
+    }
+    const r = {
+      need: pick('need', 'customer_need'),
+      discussed: pick('discussed'),
+      stage: pick('stage', 'deal_stage'),
+      objections: pick('objections'),
+      agreed: pick('agreed'),
+      nextStep: pick('next_step', 'nextStep', 'next'),
+    }
+    if (!r.need && !r.discussed && !r.nextStep && !r.stage) return null
+    return r
   } catch {
     return null
   }
