@@ -103,7 +103,17 @@ These are working definitions and still need to be confirmed with the product ow
 
 ## Conversation statuses
 
-`AI working`, `Needs manager`, `Manager handling`, `Waiting for customer`, `Closed`. A conversation is controlled either by the AI or by a manager. Taking over pauses the AI; handing back resumes it.
+`AI working`, `Needs manager`, `Manager handling`, `Waiting for customer reply`, `Closed`. A conversation is controlled either by the AI or by a manager. Taking over pauses the AI; handing back resumes it.
+
+**Who acts next.** The AI reports `handoff` and `next_actor` with every answer. As a safety net the server also reads the words: if the AI tells the customer that a colleague will write, or the customer asks for a person, the chat becomes `Needs manager` (never `Waiting for customer reply`).
+
+**Hourly AI limit.** At most `AI_MAX_REPLIES_PER_HOUR` (20) AI replies per chat per hour. When it is reached the AI pauses in that chat (one note and one notification), and continues by itself when the oldest counted reply is an hour old. A manager's message, taking over, or handing back resets the count and lifts the pause.
+
+**Pipeline stages.** New lead → Qualification → Calculation → Ready to measure → Measurement booked → Ready to pay → Sale. A refusal is "Lost" (shown as "Отказ"). The AI moves the lead by itself, judging from the whole conversation (it is told the current stage and answers with where the deal really is), and every move is written to the lead's history as made by the AI. It never moves a lead to Sale (a manager confirms that), never moves it back over a stage a manager set by hand, and marks a clear refusal as Lost (a manager can return it). Managers can always drag cards themselves.
+
+**Chat summary.** Opening a chat makes the AI write a short overview (need, what was discussed, stage, objections, agreements, next step) if the chat changed since the last one; it is saved and also shown in the lead card. At most one short model call per chat visit, none if nothing changed.
+
+**First message.** When creating a lead, tick "The AI leads the conversation itself" (off by default) and the AI writes the first message: personal if you filled in the previous communication, a short greeting otherwise. Unticked: the chat starts in the manager's hands and the AI stays quiet.
 
 ## Decisions and open items
 

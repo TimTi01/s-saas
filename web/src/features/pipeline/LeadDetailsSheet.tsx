@@ -1,3 +1,4 @@
+import { Loader2 } from 'lucide-react'
 import { Link } from 'react-router'
 import { SimpleSelect } from '@/components/SimpleSelect'
 import { StageBadge } from '@/components/StageBadge'
@@ -16,6 +17,8 @@ import { useRequiredTenant } from '@/hooks/useTenant'
 import { formatDate, formatDateTime, formatMoney } from '@/lib/format'
 import { displayPhone } from '@/lib/phone'
 import { run } from '@/lib/errors'
+import { SummaryFields } from '@/features/conversations/SummaryPanel'
+import { useSummary } from '@/features/conversations/useSummary'
 import { markLeadLost, moveLead, reopenLead } from '@/services/leads.service'
 import { t } from '@/i18n'
 
@@ -48,10 +51,14 @@ interface Props {
 }
 
 export function LeadDetailsSheet({ leadId, onClose }: Props) {
-  const { leads, customers, conversations, leadEvents } = useRequiredTenant()
+  const { leads, customers, conversations, leadEvents, messages } = useRequiredTenant()
   const lead = leads.find((l) => l.id === leadId)
   const customer = customers.find((c) => c.id === lead?.customerId)
   const customerConversations = conversations.filter((c) => c.customerId === lead?.customerId)
+  const { summary, loading: summaryLoading } = useSummary(
+    customerConversations[0]?.id,
+    Boolean(lead) && messages.filter((m) => m.conversationId === customerConversations[0]?.id).length >= 2,
+  )
   const history = leadEvents
     .filter((e) => e.leadId === leadId)
     .sort((a, b) => b.at - a.at)
@@ -63,7 +70,7 @@ export function LeadDetailsSheet({ leadId, onClose }: Props) {
           <>
             <SheetHeader>
               <SheetTitle>{customer?.name ?? t('Unknown customer')}</SheetTitle>
-              <SheetDescription>{lead.description}</SheetDescription>
+              <SheetDescription>{lead.description || summary?.need || ''}</SheetDescription>
             </SheetHeader>
 
             <div className="space-y-5 p-4 pt-0">
@@ -86,8 +93,12 @@ export function LeadDetailsSheet({ leadId, onClose }: Props) {
                 <dd>{customer ? displayPhone(customer.phone) : '—'}</dd>
                 <dt className="text-muted-foreground">{t('Created')}</dt>
                 <dd>{formatDate(lead.createdAt)}</dd>
-                <dt className="text-muted-foreground">{t('Value')}</dt>
-                <dd>{lead.value !== null ? formatMoney(lead.value) : t('Not set')}</dd>
+                {lead.value !== null && (
+                  <>
+                    <dt className="text-muted-foreground">{t('Value')}</dt>
+                    <dd>{formatMoney(lead.value)}</dd>
+                  </>
+                )}
               </dl>
 
               <div className="flex flex-wrap gap-2">
@@ -106,6 +117,22 @@ export function LeadDetailsSheet({ leadId, onClose }: Props) {
                   </Button>
                 )}
               </div>
+
+              <Separator />
+
+              <section className="space-y-2">
+                <h3 className="flex items-center gap-2 text-sm font-semibold">
+                  {t('Chat summary')}
+                  {summaryLoading && <Loader2 className="size-3.5 animate-spin text-muted-foreground" aria-label={t('Updating')} />}
+                </h3>
+                {summary ? (
+                  <SummaryFields summary={summary} />
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    {summaryLoading ? t('Preparing…') : t('The summary appears once the customer and the AI have exchanged messages.')}
+                  </p>
+                )}
+              </section>
 
               <Separator />
 
@@ -136,7 +163,7 @@ export function LeadDetailsSheet({ leadId, onClose }: Props) {
                       <span className="absolute top-1.5 -left-[1.3rem] size-2 rounded-full bg-primary" aria-hidden />
                       <p>{describe(e)}</p>
                       <p className="text-xs text-muted-foreground">
-                        {e.by.name} · {formatDateTime(e.at)}
+                        {t(e.by.name)} · {formatDateTime(e.at)}
                       </p>
                     </li>
                   ))}

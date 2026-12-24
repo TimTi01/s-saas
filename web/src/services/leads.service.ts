@@ -5,10 +5,10 @@ import type { ID, StageId } from '@/data/types'
 export interface CreateLeadInput {
   name: string
   phone: string
-  description: string
-  value?: number | null
   /** What was discussed before, e.g. a phone call. Passed to the AI as context. */
   notes?: string
+  /** The AI leads the chat and writes the first message. Off: a manager talks to the customer. */
+  aiStarts: boolean
 }
 
 export type CreateLeadResult =
@@ -20,10 +20,13 @@ export async function createLead(input: CreateLeadInput): Promise<CreateLeadResu
     const result = await api<{ leadId: ID; conversationId: ID }>('POST', '/leads', {
       name: input.name.trim(),
       phone: input.phone,
-      description: input.description.trim(),
-      value: input.value ?? null,
       notes: input.notes?.trim() || undefined,
+      aiStarts: input.aiStarts,
     })
+    // The first message takes a few seconds to write; it appears in the chat by itself.
+    if (input.aiStarts) {
+      api('POST', `/conversations/${result.conversationId}/ai-start`).catch(() => undefined)
+    }
     await refresh(true)
     return { ok: true, ...result }
   } catch (err) {

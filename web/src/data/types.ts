@@ -47,6 +47,22 @@ export interface Conversation {
   unread: boolean
   createdAt: number
   lastMessageAt: number
+  /** Set while the AI waits out its hourly limit in this chat. */
+  aiPausedUntil?: number | null
+  /** Overview for managers, written by the AI. */
+  summary?: ConversationSummary
+}
+
+export interface ConversationSummary {
+  need: string
+  discussed: string
+  stage: string
+  objections: string
+  agreed: string
+  nextStep: string
+  lang: string
+  upToMessageId: ID
+  at: number
 }
 
 export type MessageSender = 'customer' | 'ai' | 'manager' | 'system'
@@ -74,7 +90,9 @@ export type StageId =
   | 'new_lead'
   | 'qualification'
   | 'calculation'
+  | 'ready_to_measure'
   | 'measurement'
+  | 'ready_to_pay'
   | 'sale'
 
 export interface Lead {

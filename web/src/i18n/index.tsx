@@ -12,7 +12,7 @@ function initialLang(): Lang {
   } catch {
     // storage unavailable: fall through to the default
   }
-  return 'en'
+  return 'ru'
 }
 
 let current: Lang = initialLang()
@@ -91,6 +91,15 @@ const STORED: { re: RegExp; ru: (m: RegExpMatchArray) => string }[] = [
   {
     re: /^The AI sent (\d+) replies in the last hour and was paused as a precaution\. A manager should check this chat\.$/s,
     ru: (m) => `ИИ отправил ${m[1]} ответов за последний час и был приостановлен в целях безопасности. Менеджеру нужно проверить этот чат.`,
+  },
+  {
+    re: /^The AI reached its limit of (\d+) replies per hour and is paused until (\S+)\. It will continue by itself; you can also take over the chat\.$/s,
+    ru: (m) => `ИИ достиг лимита ${m[1]} ответов в час и приостановлен до ${m[2]}. Он продолжит сам; вы также можете перехватить чат.`,
+  },
+  { re: /^Hourly limit reached\. It continues at (\S+), or take over the chat\.$/s, ru: (m) => `Достигнут часовой лимит. ИИ продолжит в ${m[1]}, либо перехватите чат.` },
+  {
+    re: /^The first message could not be sent \((.+)\)\. A manager should write to the customer\.$/s,
+    ru: (m) => `Первое сообщение не удалось отправить (${m[1]}). Менеджеру нужно написать клиенту.`,
   },
   { re: /^Reason: (.+)$/s, ru: (m) => `Причина: ${m[1]}` },
   { re: /^Could not reach the exchange-rate service \((.+)\)\.$/s, ru: (m) => `Не удалось связаться с сервисом курсов валют (${m[1]}).` },

@@ -15,6 +15,8 @@ import { dayKey, formatDate, formatTime, initials } from '@/lib/format'
 import { displayPhone } from '@/lib/phone'
 import { plural, t, translateStored } from '@/i18n'
 import { cn } from '@/lib/utils'
+import { SummaryPanel } from './SummaryPanel'
+import { useSummary } from './useSummary'
 import {
   markRead,
   sendManagerAttachment,
@@ -49,6 +51,7 @@ export function ConversationPage() {
   )
   const relatedLeads = leads.filter((l) => l.customerId === customer?.id)
 
+  const { summary, loading: summaryLoading } = useSummary(id, thread.length >= 2)
   const [draft, setDraft] = useState('')
   const [uploading, setUploading] = useState(false)
   const scroller = useRef<HTMLDivElement>(null)
@@ -151,7 +154,7 @@ export function ConversationPage() {
             value={conversation.status}
             onValueChange={(s) => run(setStatus(conversation.id, s))}
             options={STATUS_OPTIONS}
-            className="min-w-0 flex-1 sm:w-48 sm:flex-none"
+            className="min-w-0 flex-1 sm:w-60 sm:flex-none"
             aria-label={t('Conversation status')}
           />
           <Button
@@ -212,6 +215,8 @@ export function ConversationPage() {
           })
         )}
       </div>
+
+      <SummaryPanel summary={summary} loading={summaryLoading} />
 
       {/* Composer */}
       <div className="space-y-2 border-t p-3 sm:px-4">

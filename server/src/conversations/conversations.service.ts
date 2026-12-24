@@ -124,6 +124,10 @@ export class ConversationsService {
     if (fresh && at > fresh.lastMessageAt) {
       await this.store.table('conversations').update(conv.id, { lastMessageAt: at })
     }
+    // A person stepped in: the AI's hourly count starts again and an earlier pause is lifted.
+    if (sender === 'manager') {
+      await this.store.table('conversations').update(conv.id, { aiQuotaResetAt: at, aiPausedUntil: null })
+    }
     return msg
   }
 
@@ -147,6 +151,8 @@ export class ConversationsService {
     await this.patch(id, {
       controlMode: mode,
       status: mode === 'manager' ? 'manager_handling' : 'ai_working',
+      aiQuotaResetAt: Date.now(),
+      aiPausedUntil: null,
     })
     await this.addMessage(
       conv,

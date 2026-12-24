@@ -1,6 +1,6 @@
 import { getTimezone } from '../config/timezone.js'
 import { z } from 'zod'
-import type { CompanySettings, MessageRow } from '../common/types.js'
+import type { CompanySettings, MessageRow, StageId } from '../common/types.js'
 import { env } from '../config/env.js'
 import type { ChatMessage } from './deepseek.client.js'
 
@@ -37,8 +37,10 @@ export function buildSystemPrompt(input: {
   initialContext: string | null
   customerName: string | null
   now: Date
+  /** The stage of the customer's open lead, when there is one. */
+  leadStage?: StageId | null
 }): string {
-  const { settings, initialContext, customerName, now } = input
+  const { settings, initialContext, customerName, now, leadStage } = input
   const when = new Intl.DateTimeFormat('en-GB', {
     timeZone: getTimezone(),
     dateStyle: 'full',
@@ -85,11 +87,21 @@ ${settings.knowledge.trim() || '(No information about the company has been added
 ${initialContext?.trim() ? `\nBACKGROUND ON THIS CUSTOMER (internal note, never quote it directly)\n${initialContext.trim()}\n` : ''}
 Customer name: ${customerName ?? 'unknown'}
 Current date and time: ${when} (${getTimezone()})
-
+${leadStage ? `Current deal stage: ${leadStage}\n` : 'There is no deal (lead) for this customer yet: set "lead_stage" to null.\n'}
 OUTPUT FORMAT
 Return only a JSON object, for example:
-{"reply": "Got it. Is this for a new building or are you replacing existing doors?", "handoff": false, "handoff_reason": null}
-"reply" is the exact message sent to the customer. "handoff_reason" is one of "calculation", "question", "complaint", "other", or null when handoff is false.`
+{"reply": "Got it. Is this for a new building or are you replacing existing doors?", "handoff": false, "handoff_reason": null, "next_actor": "customer", "lead_stage": null}
+"reply" is the exact message sent to the customer. "handoff_reason" is one of "calculation", "question", "complaint", "other", or null when handoff is false.
+"next_actor" says who must act next: "customer" when you wait for the customer's answer, "manager" when a colleague has to continue (you hand over, or you told the customer that a colleague, manager or specialist will write, call or join). If your reply promises a colleague, "handoff" must be true and "next_actor" must be "manager". Never promise a colleague and wait for the customer at the same time.
+"lead_stage" keeps the deal board up to date. Judge from the whole conversation where the deal really is now and return that stage, or null when it has not changed. Stages:
+- "new_lead": the customer has just written, nothing is clarified yet;
+- "qualification": you are finding out what the customer needs and the details;
+- "calculation": the details for a price are collected, and a quote or calculation is being prepared or awaited;
+- "ready_to_measure": the customer agreed to a measurement, but no date and time are fixed yet;
+- "measurement": a measurement date and time are agreed;
+- "ready_to_pay": the customer has decided to buy and is ready to pay or sign;
+- "declined": the customer clearly refused and is not interested any more.
+Do not guess: move the deal only on what the customer actually said. Never use anything else; "sale" is confirmed by a manager only.`
 }
 
 export function buildHistory(messages: MessageRow[]): ChatMessage[] {
@@ -111,6 +123,14 @@ export const aiAnswerSchema = z.object({
     .nullable()
     .optional()
     .catch(null),
+  /** Who has to act next. A second, independent signal next to `handoff`. */
+  next_actor: z.enum(['customer', 'manager']).optional().catch(undefined),
+  /** Where the deal is now, in the AI's judgement. Missing or null: unchanged. */
+  lead_stage: z
+    .enum(['new_lead', 'qualification', 'calculation', 'ready_to_measure', 'measurement', 'ready_to_pay', 'declined'])
+    .nullable()
+    .optional()
+    .catch(undefined),
 })
 export type AiAnswer = z.infer<typeof aiAnswerSchema>
 
@@ -160,4 +180,72 @@ export function parseFollowUp(raw: string): { reply: string; skip: boolean } | n
     // not JSON
   }
   return text.startsWith('{') ? null : { reply: cleanReply(text), skip: false }
+}
+
+/**
+ * The last message of a conversation that a manager has just created: the AI writes the first
+ * message itself, personal if the manager left a background note, a short greeting otherwise.
+ */
+export function buildOpeningNote(input: { hasContext: boolean; customerName: string | null }): string {
+  const { hasContext, customerName } = input
+  return `[Instruction from the system, not from the customer]
+A manager has just added this customer and there are no messages yet. Write the very first message to the customer.
+${
+  hasContext
+    ? `- Use the background note above: refer to the earlier contact or to what the customer is interested in, as a person who knows the situation would. Be specific and personal, do not repeat the note word for word, and do not mention that it is a note.
+- End with one natural question or the next step that follows from it.`
+    : `- You know nothing about the customer. Write a short universal greeting${customerName ? ` (you may use the name ${customerName} once)` : ''}, say in one phrase who you are (the company's assistant), and ask one open question that helps to find out what they need.`
+}
+- Two or three short sentences at most, plain text, no emoji unless the company style asks for it. No promises, no prices, no discounts. In the language of the company information; if unclear, in the language of the customer's name or phone country.
+For this turn return only this JSON: {"reply": "the message"}`
+}
+
+export function parseOpening(raw: string): string | null {
+  const parsed = parseFollowUp(raw)
+  return parsed && !parsed.skip && parsed.reply.trim() ? parsed.reply.trim() : null
+}
+
+const summarySchema = z.object({
+  need: z.string().default(''),
+  discussed: z.string().default(''),
+  stage: z.string().default(''),
+  objections: z.string().default(''),
+  agreed: z.string().default(''),
+  next_step: z.string().default(''),
+})
+
+/** The instruction for the overview of a chat that a manager reads. */
+export function buildSummaryPrompt(input: { companyName: string; lang: 'en' | 'ru'; initialContext: string | null }): string {
+  const language = input.lang === 'ru' ? 'Russian' : 'English'
+  return `You write a short working overview of a sales chat for a manager of "${input.companyName}", so that the manager understands the situation without reading the history. Write in ${language}, in plain words, facts only. Use only what is in the chat${input.initialContext?.trim() ? ' and in the background note' : ''}; never guess. If something is not known yet, write "-".
+${input.initialContext?.trim() ? `
+Background note about the customer (internal): ${input.initialContext.trim()}
+` : ''}
+Return only JSON with these string fields, each one to three short sentences:
+{"need": "what the customer wants and what need is clear",
+ "discussed": "what was already discussed, including prices, terms and options named to the customer",
+ "stage": "where the deal is now: how far the customer has come and how ready they are",
+ "objections": "doubts or objections the customer has, or -",
+ "agreed": "what was agreed, or -",
+ "next_step": "what has to happen next and who does it (the customer, the AI or a manager)"}`
+}
+
+export function parseSummary(raw: string): { need: string; discussed: string; stage: string; objections: string; agreed: string; nextStep: string } | null {
+  try {
+    const parsed = summarySchema.safeParse(JSON.parse(raw.trim()))
+    if (!parsed.success) return null
+    const d = parsed.data
+    if (!d.need && !d.discussed && !d.next_step) return null
+    const clip = (v: string) => v.trim().slice(0, 600)
+    return {
+      need: clip(d.need),
+      discussed: clip(d.discussed),
+      stage: clip(d.stage),
+      objections: clip(d.objections),
+      agreed: clip(d.agreed),
+      nextStep: clip(d.next_step),
+    }
+  } catch {
+    return null
+  }
 }

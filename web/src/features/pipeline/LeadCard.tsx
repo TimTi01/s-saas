@@ -1,6 +1,8 @@
 import { useDraggable } from '@dnd-kit/core'
 import { Calendar, Phone } from 'lucide-react'
+import { StatusBadge } from '@/components/StatusBadge'
 import type { Customer, Lead } from '@/data/types'
+import { useRequiredTenant } from '@/hooks/useTenant'
 import { formatDate, formatMoney } from '@/lib/format'
 import { displayPhone } from '@/lib/phone'
 import { cn } from '@/lib/utils'
@@ -14,6 +16,15 @@ interface ViewProps {
 
 /** Presentational card, shared by the board and the drag overlay. */
 export function LeadCardView({ lead, customer, className }: ViewProps) {
+  const { conversations, messages } = useRequiredTenant()
+  const conversation = conversations.find((c) => c.id === lead.conversationId)
+  // What to show under the name: a note typed by hand, else the AI overview, else the last words of the customer.
+  const lastCustomerText =
+    messages
+      .filter((m) => m.conversationId === lead.conversationId && m.sender === 'customer')
+      .sort((a, b) => b.createdAt - a.createdAt)[0]?.body ?? ''
+  const line = lead.description || conversation?.summary?.need || lastCustomerText
+  const next = conversation && ['needs_manager', 'waiting_customer'].includes(conversation.status) ? conversation.status : null
   return (
     <div
       className={cn(
@@ -23,7 +34,8 @@ export function LeadCardView({ lead, customer, className }: ViewProps) {
       )}
     >
       <p className="truncate font-medium">{customer?.name ?? t('Unknown customer')}</p>
-      <p className="mt-0.5 line-clamp-2 text-muted-foreground">{lead.description}</p>
+      {line && <p className="mt-0.5 line-clamp-2 text-muted-foreground">{line}</p>}
+      {next && !lead.lost && <StatusBadge status={next as never} className="mt-1.5 text-xs" />}
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
         <span className="inline-flex items-center gap-1">
           <Phone className="size-3" />

@@ -12,10 +12,10 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
+import { t } from '@/i18n'
 import { reportError } from '@/lib/errors'
 import { validatePhone } from '@/lib/phone'
 import { createLead } from '@/services/leads.service'
-import { t } from '@/i18n'
 
 interface Props {
   open: boolean
@@ -23,23 +23,23 @@ interface Props {
   onCreated: (leadId: string) => void
 }
 
-type Errors = Partial<Record<'name' | 'phone' | 'description' | 'value', string>>
+type Errors = Partial<Record<'name' | 'phone', string>>
+
+const PHONE_START = '+7 '
 
 export function NewLeadDialog({ open, onOpenChange, onCreated }: Props) {
   const [name, setName] = useState('')
-  const [phone, setPhone] = useState('')
-  const [description, setDescription] = useState('')
-  const [value, setValue] = useState('')
+  const [phone, setPhone] = useState(PHONE_START)
   const [notes, setNotes] = useState('')
+  const [aiStarts, setAiStarts] = useState(false)
   const [errors, setErrors] = useState<Errors>({})
   const [submitting, setSubmitting] = useState(false)
 
   function reset() {
     setName('')
-    setPhone('')
-    setDescription('')
-    setValue('')
+    setPhone(PHONE_START)
     setNotes('')
+    setAiStarts(false)
     setErrors({})
   }
 
@@ -54,18 +54,13 @@ export function NewLeadDialog({ open, onOpenChange, onCreated }: Props) {
     if (!name.trim()) next.name = t('Customer name is required.')
     const phoneError = validatePhone(phone)
     if (phoneError) next.phone = phoneError
-    if (!description.trim()) next.description = t('Describe what the customer needs.')
-    const amount = value.trim() === '' ? null : Number(value)
-    if (amount !== null && (!Number.isFinite(amount) || amount < 0)) {
-      next.value = t('Enter a positive number or leave it empty.')
-    }
     setErrors(next)
     if (Object.keys(next).length > 0) return
 
     setSubmitting(true)
     let result
     try {
-      result = await createLead({ name, phone, description, value: amount, notes })
+      result = await createLead({ name, phone, notes, aiStarts })
     } catch (err) {
       reportError(err)
       return
@@ -76,14 +71,14 @@ export function NewLeadDialog({ open, onOpenChange, onCreated }: Props) {
       setErrors({ phone: t(result.error) })
       return
     }
-    toast.success(t('Lead created. A chat was opened for the AI assistant.'))
+    toast.success(aiStarts ? t('Lead created. The AI is writing the first message.') : t('Lead created. The chat is waiting for you.'))
     handleOpenChange(false)
     onCreated(result.leadId)
   }
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="sm:max-w-md">
         <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4" noValidate>
           <DialogHeader>
             <DialogTitle>{t('New lead')}</DialogTitle>
@@ -93,60 +88,29 @@ export function NewLeadDialog({ open, onOpenChange, onCreated }: Props) {
             </DialogDescription>
           </DialogHeader>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="nl-name">{t('Customer name')} *</Label>
-              <Input
-                id="nl-name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                aria-invalid={errors.name ? true : undefined}
-              />
-              {errors.name && <p role="alert" className="text-sm text-destructive">{errors.name}</p>}
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="nl-phone">{t('Phone number')} *</Label>
-              <Input
-                id="nl-phone"
-                type="tel"
-                inputMode="tel"
-                placeholder="+61 412 345 678"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                aria-invalid={errors.phone ? true : undefined}
-              />
-              {errors.phone && <p role="alert" className="text-sm text-destructive">{errors.phone}</p>}
-            </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="nl-name">{t('Customer name')} *</Label>
+            <Input
+              id="nl-name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              aria-invalid={errors.name ? true : undefined}
+            />
+            {errors.name && <p role="alert" className="text-sm text-destructive">{errors.name}</p>}
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-[1fr_9rem]">
-            <div className="space-y-1.5">
-              <Label htmlFor="nl-desc">{t('What does the customer need?')} *</Label>
-              <Input
-                id="nl-desc"
-                placeholder={t('e.g. 3 windows for a private house')}
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                aria-invalid={errors.description ? true : undefined}
-              />
-              {errors.description && (
-                <p role="alert" className="text-sm text-destructive">{errors.description}</p>
-              )}
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="nl-value">{t('Value (USD)')}</Label>
-              <Input
-                id="nl-value"
-                type="number"
-                min={0}
-                inputMode="decimal"
-                placeholder={t('Optional')}
-                value={value}
-                onChange={(e) => setValue(e.target.value)}
-                aria-invalid={errors.value ? true : undefined}
-              />
-              {errors.value && <p role="alert" className="text-sm text-destructive">{errors.value}</p>}
-            </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="nl-phone">{t('Phone number')} *</Label>
+            <Input
+              id="nl-phone"
+              type="tel"
+              inputMode="tel"
+              placeholder="+7 (XXX) XXX XX-XX"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              aria-invalid={errors.phone ? true : undefined}
+            />
+            {errors.phone && <p role="alert" className="text-sm text-destructive">{errors.phone}</p>}
           </div>
 
           <div className="space-y-1.5">
@@ -161,6 +125,28 @@ export function NewLeadDialog({ open, onOpenChange, onCreated }: Props) {
             <p className="text-xs text-muted-foreground">
               {t('Internal note for the AI assistant. It is never sent to the customer.')}
             </p>
+          </div>
+
+          <div className="rounded-lg border p-3">
+            <label className="flex cursor-pointer items-start gap-2.5">
+              <input
+                type="checkbox"
+                className="mt-0.5 size-4 accent-primary"
+                checked={aiStarts}
+                onChange={(e) => setAiStarts(e.target.checked)}
+              />
+              <span className="space-y-0.5">
+                <span className="block text-sm font-medium">{t('The AI leads the conversation itself')}</span>
+                <span className="block text-xs text-muted-foreground">
+                  {t('The AI writes the first message right away and keeps answering. Off: you write to the customer yourself.')}
+                </span>
+              </span>
+            </label>
+            {aiStarts && (
+              <p className="mt-2 text-xs text-muted-foreground">
+                {t('Best for customers who expect your message: new numbers may be reported as spam.')}
+              </p>
+            )}
           </div>
 
           <DialogFooter>

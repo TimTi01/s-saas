@@ -14,12 +14,22 @@ export type ConversationStatus =
 export type ControlMode = 'ai' | 'manager'
 export type MessageSender = 'customer' | 'ai' | 'manager' | 'system'
 
-export type StageId = 'new_lead' | 'qualification' | 'calculation' | 'measurement' | 'sale'
+/** Stages of a deal. "Declined" is not a stage: it is the `lost` flag of a lead. */
+export type StageId =
+  | 'new_lead'
+  | 'qualification'
+  | 'calculation'
+  | 'ready_to_measure'
+  | 'measurement'
+  | 'ready_to_pay'
+  | 'sale'
 export const STAGE_ORDER: StageId[] = [
   'new_lead',
   'qualification',
   'calculation',
+  'ready_to_measure',
   'measurement',
+  'ready_to_pay',
   'sale',
 ]
 export const CONVERSATION_STATUSES: ConversationStatus[] = [
@@ -85,6 +95,27 @@ export interface ConversationRow {
   followUpDone?: boolean
   /** The customer asked to be left alone: never send follow-ups here again. */
   followUpOptOut?: boolean
+  /** AI replies before this moment do not count towards the hourly limit (a manager stepped in). */
+  aiQuotaResetAt?: number | null
+  /** The hourly AI limit was reached: the AI stays quiet in this chat until this moment. */
+  aiPausedUntil?: number | null
+  /** Short overview for managers, made when they open the chat. */
+  summary?: ConversationSummary
+}
+
+/** The overview a manager reads instead of the whole history. Written by the AI. */
+export interface ConversationSummary {
+  need: string
+  discussed: string
+  stage: string
+  objections: string
+  agreed: string
+  nextStep: string
+  /** Language the texts are written in ('en' | 'ru'). */
+  lang: string
+  /** The last chat message the overview covers; a different last message means it is outdated. */
+  upToMessageId: Id
+  at: number
 }
 
 export type MediaKind = 'image' | 'audio' | 'video' | 'file'
@@ -117,6 +148,7 @@ export interface LeadRow {
   customerId: Id
   conversationId: Id | null
   stage: StageId
+  /** Optional free note. The overview of the chat replaces it in the UI. */
   description: string
   value: number | null
   lost: boolean

@@ -19,7 +19,7 @@ export function KanbanColumn({ stage, leads, customers, onOpen }: Props) {
   return (
     <section
       aria-label={`${stage.label}, ${leads.length}`}
-      className="flex w-72 shrink-0 snap-start flex-col rounded-xl bg-muted/50 sm:w-auto sm:min-w-0 sm:flex-1"
+      className="flex w-72 shrink-0 snap-start flex-col rounded-xl bg-muted/50 sm:min-w-44 sm:flex-1"
     >
       <header className="flex items-center justify-between gap-2 px-3 pt-3 pb-2">
         <h2 className="text-sm font-semibold">{stage.label}</h2>

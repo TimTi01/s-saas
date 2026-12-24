@@ -8,8 +8,10 @@ import { LeadsService } from './leads.service.js'
 const createSchema = z.object({
   name: z.string().trim().min(1, 'Customer name is required.').max(120),
   phone: z.string().min(1, 'Phone number is required.').max(40),
-  description: z.string().trim().min(1, 'Describe what the customer needs.').max(300),
+  description: z.string().trim().max(300).default(''),
   value: z.number().min(0).max(1e9).nullable().optional(),
+  /** The AI leads the chat (and may write first). Off: a manager talks to the customer. */
+  aiStarts: z.boolean().default(false),
   notes: z.string().max(5000).optional(),
 })
 const stageSchema = z.object({ stage: z.enum(STAGE_ORDER as [string, ...string[]]) })

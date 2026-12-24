@@ -21,7 +21,9 @@ export const STAGES = localized<StageId>([
   { id: 'new_lead', label: 'New Lead' },
   { id: 'qualification', label: 'Qualification' },
   { id: 'calculation', label: 'Calculation' },
-  { id: 'measurement', label: 'Measurement' },
+  { id: 'ready_to_measure', label: 'Ready to measure' },
+  { id: 'measurement', label: 'Measurement booked' },
+  { id: 'ready_to_pay', label: 'Ready to pay' },
   { id: 'sale', label: 'Sale' },
 ])
 
@@ -31,7 +33,7 @@ export const CONVERSATION_STATUSES = localized<ConversationStatus>([
   { id: 'ai_working', label: 'AI working' },
   { id: 'needs_manager', label: 'Needs manager' },
   { id: 'manager_handling', label: 'Manager handling' },
-  { id: 'waiting_customer', label: 'Waiting for customer' },
+  { id: 'waiting_customer', label: 'Waiting for customer reply' },
   { id: 'closed', label: 'Closed' },
 ])
 

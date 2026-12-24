@@ -16,7 +16,7 @@ A walk-through of the whole flow, from creating a lead to the AI replying on Wha
 
 ## 1. Create a lead
 
-1. Go to **Sales Pipeline → New lead**. Enter a name, the **customer test number** (with country code), a description and notes about earlier communication (for example "asked about the price of 3 windows").
+1. Go to **Sales Pipeline → New lead**. Enter a name, the **customer test number** (with country code) and notes about earlier communication (for example "asked about the price of 3 windows"). Tick **The AI leads the conversation itself** if you want the AI to write the first message.
 2. The lead appears in the **New Lead** column. A chat appears under **Conversations** and a customer under **Customers**.
 3. Open the lead card. **Activity history** shows "Lead created".
 

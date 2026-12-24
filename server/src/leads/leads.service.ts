@@ -13,6 +13,8 @@ export interface CreateLeadInput {
   value?: number | null
   /** What was discussed before (e.g. a phone call). Becomes the AI's background note. */
   notes?: string
+  /** True: the AI leads the new chat. False: the chat starts in the manager's hands. */
+  aiStarts?: boolean
 }
 
 @Injectable()
@@ -77,6 +79,8 @@ export class LeadsService {
     } else {
       conv = await this.conversations.insertConversation(user.companyId, customer, {
         initialContext: notes,
+        controlMode: input.aiStarts ? 'ai' : 'manager',
+        status: input.aiStarts ? 'ai_working' : 'manager_handling',
       })
     }
 
@@ -132,5 +136,29 @@ export class LeadsService {
         name: 'AI assistant',
       })
     }
+  }
+
+  /**
+   * The AI moves the lead of this chat to where the conversation really is. It may go forward or
+   * back, never to "sale" (that is confirmed by a manager), and never back over a stage a manager
+   * set by hand. "declined" marks the lead as lost; a manager can return it.
+   */
+  async aiSetStage(companyId: Id, customerId: Id, target: StageId | 'declined'): Promise<void> {
+    const leads = (await this.store.table('leads').list({ companyId, customerId })).filter((l) => !l.lost)
+    const lead = leads.sort((a, b) => b.createdAt - a.createdAt)[0]
+    if (!lead) return
+    const by: Actor = { type: 'ai', name: 'AI assistant' }
+    if (target === 'declined') {
+      await this.store.table('leads').update(lead.id, { lost: true })
+      await this.event(lead, 'marked_lost', lead.stage, null, by)
+      return
+    }
+    if (lead.stage === target) return
+    const events = (await this.store.table('leadEvents').list({ leadId: lead.id })).filter((e) => e.kind === 'stage_changed')
+    const lastMove = events.sort((a, b) => b.at - a.at)[0]
+    const backwards = STAGE_ORDER.indexOf(target) < STAGE_ORDER.indexOf(lead.stage)
+    if (backwards && lastMove?.by.type === 'user') return
+    await this.store.table('leads').update(lead.id, { stage: target })
+    await this.event(lead, 'stage_changed', lead.stage, target, by)
   }
 }

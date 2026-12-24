@@ -1,15 +1,18 @@
-import { Injectable, Logger } from '@nestjs/common'
+import { Injectable, Logger, type OnModuleInit } from '@nestjs/common'
 import type { ConversationRow, Id } from '../common/types.js'
 import { KeyedMutex, sleep } from '../common/util.js'
+import { getTimezone } from '../config/timezone.js'
 import { env } from '../config/env.js'
 import { ConversationsService } from '../conversations/conversations.service.js'
 import { LeadsService } from '../leads/leads.service.js'
+import { Scheduler } from '../scheduler/scheduler.service.js'
 import { DataStore } from '../store/data-store.js'
 import { NotificationsService } from '../notifications/notifications.service.js'
 import { WhatsappSessions } from '../whatsapp/whatsapp-sessions.service.js'
 import { WhatsappGateway } from '../whatsapp/whatsapp.gateway.js'
 import { AiError, DeepseekClient } from './deepseek.client.js'
-import { buildHistory, buildSystemPrompt, parseAiAnswer } from './prompt.js'
+import { customerAsksForPerson, replyPromisesPerson } from './handoff.js'
+import { buildHistory, buildOpeningNote, buildSystemPrompt, parseAiAnswer, parseOpening } from './prompt.js'
 
 /** A message that probably continues in the next one: a fragment, a dangling word, a bare photo. */
 export function looksUnfinished(text: string): boolean {
@@ -26,8 +29,10 @@ export function aiShouldAnswer(conv: ConversationRow): boolean {
   return conv.controlMode === 'ai' && conv.status !== 'needs_manager'
 }
 
+const HOUR_MS = 60 * 60 * 1000
+
 @Injectable()
-export class AiReplyService {
+export class AiReplyService implements OnModuleInit {
   private readonly log = new Logger('AiReplyService')
   private readonly timers = new Map<Id, NodeJS.Timeout>()
   private readonly mutex = new KeyedMutex()
@@ -41,7 +46,23 @@ export class AiReplyService {
     private readonly whatsapp: WhatsappGateway,
     private readonly sessions: WhatsappSessions,
     private readonly notifications: NotificationsService,
+    private readonly scheduler: Scheduler,
   ) {}
+
+  onModuleInit(): void {
+    // After the hourly limit the AI continues on its own; nobody has to remember to switch it on.
+    this.scheduler.every('ai-resume', 30_000, () => this.resumePaused())
+  }
+
+  /** Chats whose hourly limit has run out: let the AI answer the customer who has been waiting. */
+  async resumePaused(): Promise<void> {
+    const now = Date.now()
+    const paused = (await this.store.table('conversations').list()).filter((c) => c.aiPausedUntil && c.aiPausedUntil <= now)
+    for (const conv of paused) {
+      await this.conversations.patch(conv.id, { aiPausedUntil: null })
+      if (aiShouldAnswer(conv) && !!conv.externalChatId) this.schedule(conv.id)
+    }
+  }
 
   /**
    * Waits for the customer to finish the thought (people often send it in several short
@@ -104,6 +125,23 @@ export class AiReplyService {
     return !!last && last.id !== answeredId
   }
 
+  /** The hourly limit is reached: the AI stays quiet until the oldest counted reply is an hour old. */
+  private async pauseForLimit(conv: ConversationRow, until: number): Promise<void> {
+    await this.conversations.patch(conv.id, { aiPausedUntil: until, unread: true })
+    const time = new Intl.DateTimeFormat('en-GB', { timeZone: getTimezone(), hour: '2-digit', minute: '2-digit' }).format(until)
+    await this.conversations.addMessage(
+      conv,
+      'system',
+      `The AI reached its limit of ${env.AI_MAX_REPLIES_PER_HOUR} replies per hour and is paused until ${time}. It will continue by itself; you can also take over the chat.`,
+    )
+    await this.notifications.notify(conv.companyId, {
+      kind: 'error',
+      title: 'The AI is paused for a while',
+      body: `Hourly limit reached. It continues at ${time}, or take over the chat.`,
+      conversationId: conv.id,
+    })
+  }
+
   /** The AI cannot continue because of a problem: a person must step in. */
   private async handOver(conv: ConversationRow, note: string): Promise<void> {
     await this.conversations.patch(conv.id, { status: 'needs_manager', unread: true })
@@ -131,27 +169,30 @@ export class AiReplyService {
       return
     }
 
-    const [customer, settings, allMessages] = await Promise.all([
+    const [customer, settings, allMessages, ownLeads] = await Promise.all([
       this.store.table('customers').get(conv.customerId),
       this.store.table('settings').get(conv.companyId),
       this.store.table('messages').list({ conversationId: id }),
+      this.store.table('leads').list({ companyId: conv.companyId, customerId: conv.customerId }),
     ])
+    const openLead = ownLeads.filter((l) => !l.lost).sort((a, b) => b.createdAt - a.createdAt)[0]
     if (!customer || !settings) return
     const messages = allMessages.sort((a, b) => a.createdAt - b.createdAt)
     // Answer only when the customer wrote last. Never two AI messages in a row.
     const lastVisible = [...messages].reverse().find((m) => m.sender !== 'system')
     if (!lastVisible || lastVisible.sender !== 'customer') return
 
-    // Cost and loop guard.
-    const hourAgo = Date.now() - 60 * 60 * 1000
-    const recentAi = messages.filter((m) => m.sender === 'ai' && m.createdAt > hourAgo).length
-    if (recentAi >= env.AI_MAX_REPLIES_PER_HOUR) {
-      await this.handOver(
-        conv,
-        `The AI sent ${recentAi} replies in the last hour and was paused as a precaution. A manager should check this chat.`,
-      )
+    // Cost and loop guard: at most AI_MAX_REPLIES_PER_HOUR replies per hour. Replies before the
+    // last step of a manager do not count, and the pause ends by itself.
+    const now = Date.now()
+    if (conv.aiPausedUntil && conv.aiPausedUntil > now) return
+    const windowStart = Math.max(now - HOUR_MS, conv.aiQuotaResetAt ?? 0)
+    const recentAi = messages.filter((m) => m.sender === 'ai' && m.createdAt > windowStart)
+    if (recentAi.length >= env.AI_MAX_REPLIES_PER_HOUR) {
+      await this.pauseForLimit(conv, recentAi[0].createdAt + HOUR_MS)
       return
     }
+    if (conv.aiPausedUntil) conv = await this.conversations.patch(id, { aiPausedUntil: null })
 
     await this.whatsapp.sendSeen(session, chatId)
     await this.whatsapp.startTyping(session, chatId)
@@ -167,6 +208,7 @@ export class AiReplyService {
             initialContext: conv.initialContext,
             customerName: customer.name,
             now: new Date(),
+            leadStage: openLead?.stage ?? null,
           }),
         },
         ...buildHistory(messages),
@@ -216,13 +258,32 @@ export class AiReplyService {
     }
     await this.whatsapp.stopTyping(session, chatId)
 
+    // Who acts next? The model says so twice (handoff, next_actor); the words of the AI and of the
+    // customer are a safety net for the case when it forgets to.
+    // The customer's messages since the last message of the AI or a manager.
+    const customerLines: string[] = []
+    for (let i = messages.length - 1; i >= 0; i--) {
+      const m = messages[i]
+      if (m.sender === 'system') continue
+      if (m.sender !== 'customer') break
+      customerLines.unshift(m.body)
+    }
+    const customerWords = customerLines.join('\n')
+    const modelSaysManager = answer.handoff || answer.next_actor === 'manager'
+    const wordsSayManager = replyPromisesPerson(text) || customerAsksForPerson(customerWords)
+    const toManager = modelSaysManager || wordsSayManager
+    if (!modelSaysManager && wordsSayManager) {
+      this.log.warn(`Chat ${id}: the AI reply or the customer asks for a person, but the model did not mark a hand-over. Handing over.`)
+    }
+    if (toManager) answer.handoff_reason = answer.handoff_reason ?? (customerAsksForPerson(customerWords) ? 'question' : 'other')
+
     await this.conversations.addMessage(conv, 'ai', text, { externalId })
     await this.conversations.patch(id, {
-      status: answer.handoff ? 'needs_manager' : 'waiting_customer',
-      ...(answer.handoff ? { unread: true } : {}),
+      status: toManager ? 'needs_manager' : 'waiting_customer',
+      ...(toManager ? { unread: true } : {}),
     })
 
-    if (answer.handoff) {
+    if (toManager) {
       await this.notifications.notify(conv.companyId, {
         kind: 'handover',
         title: 'A customer needs a manager',
@@ -237,6 +298,62 @@ export class AiReplyService {
       if (answer.handoff_reason === 'calculation') {
         await this.leads.advanceByAi(conv.companyId, conv.customerId, 'calculation')
       }
+    }
+    // The deal board follows the conversation.
+    if (answer.lead_stage) {
+      await this.leads
+        .aiSetStage(conv.companyId, conv.customerId, answer.lead_stage)
+        .catch((err) => this.log.warn(`Could not move the lead of ${id}: ${(err as Error).message}`))
+    }
+  }
+
+  /**
+   * The first message of a conversation that a manager has just created and left to the AI.
+   * Personal when the manager wrote a background note, a short greeting otherwise.
+   */
+  openConversation(conversationId: Id): Promise<void> {
+    return this.mutex.run(conversationId, () => this.open(conversationId))
+  }
+
+  private async open(id: Id): Promise<void> {
+    const conv = await this.store.table('conversations').get(id)
+    if (!conv || !aiShouldAnswer(conv)) return
+    const existing = await this.store.table('messages').list({ conversationId: id })
+    if (existing.some((m) => m.sender !== 'system')) return
+
+    if (!this.deepseek.enabled) {
+      await this.handOver(conv, 'The AI is not configured (no DeepSeek key). A manager should reply.')
+      return
+    }
+    const [customer, settings] = await Promise.all([
+      this.store.table('customers').get(conv.customerId),
+      this.store.table('settings').get(conv.companyId),
+    ])
+    if (!customer || !settings) return
+
+    try {
+      const session = await this.sessions.sessionOf(conv.companyId)
+      if (!session) throw new AiError('WhatsApp is not connected.', false)
+      const raw = await this.deepseek.completeJson(
+        [
+          {
+            role: 'system',
+            content: buildSystemPrompt({ settings, initialContext: conv.initialContext, customerName: customer.name, now: new Date() }),
+          },
+          { role: 'user', content: buildOpeningNote({ hasContext: !!conv.initialContext?.trim(), customerName: customer.name }) },
+        ],
+        conv.companyId,
+      )
+      const text = parseOpening(raw)?.slice(0, 1500)
+      if (!text) throw new AiError('The model returned an unusable answer.', false)
+      const chatId = await this.conversations.chatIdFor(conv)
+      const sent = await this.whatsapp.sendText(session, chatId, text)
+      await this.conversations.addMessage(conv, 'ai', text, { externalId: sent.id })
+      await this.conversations.patch(id, { status: 'waiting_customer' })
+    } catch (err) {
+      const reason = (err as Error).message
+      this.log.warn(`First message of ${id} was not sent: ${reason}`)
+      await this.handOver(conv, `The first message could not be sent (${reason}). A manager should write to the customer.`)
     }
   }
 }
